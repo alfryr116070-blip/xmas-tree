@@ -17,30 +17,30 @@ export const TOPPERS = {
       for (let k = 0; k < 8; k++) { const a = Math.PI / 2 + k / 8 * TAU; p.push([Math.cos(a) * R8[k], Math.sin(a) * R8[k]]);
         const b = a + TAU / 16; p.push([Math.cos(b) * 0.17, Math.sin(b) * 0.17]); }
       poly(c, p); } },
-  deer: { name: '小鹿', size: 0.3, metal: 'gold', style: 'pillow', thick: 0.03, bevel: 0.07, edge: 0.5,
-    // 正面的鹿头，对称的大鹿角，像一件金饰
+  deer: { name: '小鹿', size: 0.32, metal: 'gold', style: 'pillow', thick: 0.03, bevel: 0.06, edge: 0.5,
+    // 侧身扬起前蹄的鹿：后腿蹬地，前腿收起，昂着头，一对向后扬的鹿角
     draw(c, col) {
-      const horn = col('#d8b46a'), face = col('#b98a52');
-      c.strokeStyle = horn;
-      for (const m of [1, -1]) {
-        const P = (x, y) => [x * m, y];
-        line(c, [P(0.08, 0.2), P(0.17, 0.42), P(0.32, 0.62), P(0.44, 0.8), P(0.5, 0.98)], 0.06);
-        line(c, [P(0.17, 0.42), P(0.06, 0.6), P(0.05, 0.72)], 0.04);
-        line(c, [P(0.3, 0.6), P(0.2, 0.8), P(0.22, 0.92)], 0.04);
-        line(c, [P(0.41, 0.76), P(0.6, 0.8), P(0.7, 0.92)], 0.036);
-        line(c, [P(0.25, 0.53), P(0.46, 0.52), P(0.58, 0.6)], 0.036);
-        line(c, [P(0.46, 0.52), P(0.56, 0.44)], 0.03);
-        c.fillStyle = face;
-        c.beginPath(); c.moveTo(...P(0.15, 0.1)); c.quadraticCurveTo(...P(0.4, 0.2), ...P(0.52, 0.12)); c.quadraticCurveTo(...P(0.4, 0.0), ...P(0.15, 0.02)); c.fill();
-      }
-      c.fillStyle = face; c.beginPath(); c.moveTo(0, 0.24);
-      c.bezierCurveTo(0.2, 0.24, 0.24, 0.08, 0.2, -0.12); c.bezierCurveTo(0.16, -0.36, 0.1, -0.6, 0.06, -0.76); c.quadraticCurveTo(0, -0.84, -0.06, -0.76);
-      c.bezierCurveTo(-0.1, -0.6, -0.16, -0.36, -0.2, -0.12); c.bezierCurveTo(-0.24, 0.08, -0.2, 0.24, 0, 0.24); c.fill();
-      c.globalCompositeOperation = 'destination-out';
-      for (const m of [1, -1]) { c.beginPath(); c.ellipse(0.1 * m, -0.1, 0.045, 0.022, -0.35 * m, 0, TAU); c.fill(); }
-      c.beginPath(); c.moveTo(0, 0.16); c.lineTo(0.035, 0.0); c.lineTo(0, -0.5); c.lineTo(-0.035, 0.0); c.closePath(); c.globalAlpha = 0.6; c.fill(); c.globalAlpha = 1;
-      c.globalCompositeOperation = 'source-over';
-      c.fillStyle = col('#5a3a22'); ell(c, 0, -0.74, 0.05, 0.04);
+      const body = col('#b98a52'), horn = col('#d8b46a'), far = col('#8e6438');
+      const L = (pts, w, st) => { c.strokeStyle = st; line(c, pts, w); };
+      // 远侧的腿和鹿角，颜色略深
+      L([[0.14, -0.22], [0.04, -0.46], [0.14, -0.66], [0.08, -0.9]], 0.05, far);
+      L([[-0.18, 0.0], [-0.34, -0.1], [-0.27, -0.28]], 0.045, far);
+      L([[-0.55, 0.66], [-0.6, 0.8], [-0.56, 0.9], [-0.48, 0.97]], 0.034, far); L([[-0.59, 0.79], [-0.7, 0.86]], 0.026, far); L([[-0.56, 0.9], [-0.64, 0.98]], 0.024, far);
+      c.fillStyle = body;
+      c.beginPath(); c.moveTo(-0.24, 0.26); c.quadraticCurveTo(0.08, 0.14, 0.3, -0.06); c.quadraticCurveTo(0.44, -0.2, 0.34, -0.36);
+      c.quadraticCurveTo(0.12, -0.34, -0.02, -0.2); c.quadraticCurveTo(-0.22, -0.08, -0.33, 0.06); c.quadraticCurveTo(-0.36, 0.22, -0.24, 0.26); c.fill();
+      c.beginPath(); c.moveTo(-0.18, 0.22); c.quadraticCurveTo(-0.3, 0.42, -0.4, 0.62); c.lineTo(-0.52, 0.56); c.quadraticCurveTo(-0.44, 0.3, -0.36, 0.06); c.fill();   // 脖子
+      ell(c, 0.27, -0.3, 0.11, 0.15);                                                                                 // 后腿根
+      c.beginPath(); c.moveTo(-0.42, 0.66); c.quadraticCurveTo(-0.56, 0.66, -0.62, 0.58); c.lineTo(-0.73, 0.52); c.quadraticCurveTo(-0.74, 0.47, -0.69, 0.47);
+      c.quadraticCurveTo(-0.56, 0.5, -0.46, 0.53); c.closePath(); c.fill();                                            // 头和吻部
+      poly(c, [[-0.45, 0.65], [-0.33, 0.75], [-0.4, 0.62]]);                                                           // 耳朵
+      L([[0.3, -0.3], [0.2, -0.54], [0.32, -0.72], [0.27, -0.92]], 0.06, body);                                       // 近侧后腿
+      L([[-0.27, 0.06], [-0.47, -0.01], [-0.42, -0.18]], 0.05, body);                                                  // 近侧前腿，收起
+      L([[0.36, -0.12], [0.45, -0.02]], 0.05, body);                                                                   // 尾巴
+      L([[-0.5, 0.66], [-0.46, 0.8], [-0.36, 0.91], [-0.22, 0.98]], 0.04, horn);
+      L([[-0.46, 0.8], [-0.56, 0.9]], 0.03, horn); L([[-0.37, 0.9], [-0.4, 1.0]], 0.028, horn); L([[-0.28, 0.95], [-0.24, 1.04]], 0.026, horn);
+      c.globalCompositeOperation = 'destination-out'; ell(c, -0.55, 0.6, 0.018, 0.014); c.globalCompositeOperation = 'source-over';
+      c.fillStyle = col('#4a2e18'); for (const [x, y] of [[0.27, -0.94], [0.08, -0.92], [-0.42, -0.2], [-0.27, -0.3]]) ell(c, x, y, 0.035, 0.022);
     } },
   bird: { name: '小鸟', size: 0.27, metal: 'snow', style: 'pillow', thick: 0.035, bevel: 0.09, edge: 0.5,
     // 展翅的白鸽，翅膀末端是一片片羽毛
@@ -138,12 +138,13 @@ export function topperPoints(type, R, n) {
   for (let y = 1; y < N - 1; y++) for (let x = 1; x < N - 1; x++) if (inside[y * N + x]) { cells.push(y * N + x); if (dist[y * N + x] <= 1.6) edges.push(y * N + x); miny = Math.min(miny, -((y + 0.5) / N * 2 - 1) * S / 0.98); }
   if (!cells.length) return out;
   const lin = v => Math.pow(v / 255, 2.2);
-  const lift = -0.05 - miny;                  // 让形状的底边刚好落在树尖上
+  const lift = -0.05 - miny;                  // 形状中心要比树尖高这么多，底边才刚好落在树尖上
+  out.lift = lift;
   for (let k = 0; k < n; k++) {
     const fromEdge = edges.length && R() < (T.edge || 0.3), list = fromEdge ? edges : cells;
     const i = list[(R() * list.length) | 0], x = i % N, y = (i / N) | 0;
     const gx = (hgt[i + 1] - hgt[i - 1]) / (2 * px), gy = -(hgt[i + N] - hgt[i - N]) / (2 * px);
-    const wx = ((x + R()) / N * 2 - 1) * S / 0.98, wy = -((y + R()) / N * 2 - 1) * S / 0.98 + lift;
+    const wx = ((x + R()) / N * 2 - 1) * S / 0.98, wy = -((y + R()) / N * 2 - 1) * S / 0.98;
     const front = R() < 0.5 ? 1 : -1, h = hgt[i] * front;
     let nx = -gx, ny = -gy, nz = 1; const l = Math.hypot(nx, ny, nz); nx /= l; ny /= l; nz = front / l;
     out.push([wx, wy, h, nx, ny, nz, lin(img[i * 4]), lin(img[i * 4 + 1]), lin(img[i * 4 + 2])]);

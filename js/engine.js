@@ -1,5 +1,5 @@
 // 粒子圣诞树的渲染引擎：按配置长出一棵树，挂上树顶和挂件，能点选、能导出透明图。
-import { topperPoints, DECOS, DECO_COLORS, LIGHT_COLORS, METALS } from './shapes.js';
+import { topperPoints, TOPPERS, DECOS, DECO_COLORS, LIGHT_COLORS, METALS } from './shapes.js';
 
 const TAU = Math.PI * 2;
 const mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
@@ -107,15 +107,16 @@ void main(){
   if(sky&&u_sky<.5)return;
   if(u_pass>1.5){if(!halo)return;}else if((u_pass<.5)!=opaque||(kind>7.5&&kind<8.5)||kind>14.5)return;
   float TB=u_tl+u_td;vec3 C0=roty(u_c0,u_rot);
+  vec3 gcol=u_topnat>.5?vec3(1.,.3,.38):max(u_topc,vec3(.08))/max(.001,max(u_topc.r,max(u_topc.g,u_topc.b)));   // 树顶发的光跟着它的颜色
   if(kind>15.5){                                   // 从树顶往外散的光点
     float tt=u_es-TB,on=smoothstep(1.,2.,tt);if(on<.01)return;vec3 q;float a;
     if(u_tmode<1.5){float ph=fract(u_t/1.5+sd);float th=sd*6.2832*7.,zz=a_d.y*2.-1.,ww=sqrt(1.-zz*zz);vec3 dir=vec3(ww*cos(th),zz,ww*sin(th));
       dir.y*=1.25;q=C0+dir*(.06+ph*.62)+vec3(0.,-ph*ph*.06,0.);float tw=.55+.45*sin(u_t*qf(9.)+sd*70.);a=pow(1.-ph,1.7)*smoothstep(0.,.08,ph)*tw*1.4;}
     else{float ph=fract(u_t)-.06;if(ph<0.)return;q=C0+roty(p,sin(u_t*qf(.45))*.55)*(1.09+ph*1.1);a=exp(-ph*3.6)*smoothstep(0.,.04,ph)*.55;}
-    vec3 v=tl(q);gl_Position=proj(v);gl_PointSize=min(psz(sz,v),30.);v_c=vec4(col,a*on);v_k=4.;return;}
+    vec3 v=tl(q);gl_Position=proj(v);gl_PointSize=min(psz(sz,v),30.);v_c=vec4(u_tmode>1.5?gcol:mix(col,gcol,.45),a*on);v_k=4.;return;}
   if(kind>14.5){if(u_tmode<.5||u_tmode>1.5)return;   // 北极星的十字光芒
     float tt=u_es-TB;gl_Position=proj(tl(C0));gl_PointSize=min(u_res.y*.62*sqrt(u_k),1024.);
-    v_c=vec4(col,smoothstep(.8,1.8,tt)*(.78+.22*sin(u_t*qf(2.6))*sin(u_t*qf(1.1)+1.)));v_k=15.;return;}
+    v_c=vec4(mix(col,gcol,.45),smoothstep(.8,1.8,tt)*(.78+.22*sin(u_t*qf(2.6))*sin(u_t*qf(1.1)+1.)));v_k=15.;return;}
   if(kind>12.5){                                   // 挂件：有光泽的实体
     float pop=clamp((u_now-a_d.y)/.35,0.,1.);pop=pop<1.?back(pop):1.;if(pop<.01)return;
     vec3 v=tl(roty(p,u_rot));vec3 n=tl(roty(a_c.xyz,u_rot));
@@ -146,7 +147,7 @@ void main(){
     vec3 alb=mix(u_topc,min(a_c.xyz*1.6,vec3(1.)),u_topnat);
     vec3 base=alb*(.2+.95*pow(df,1.6))*1.1+mix(vec3(1.,.95,.85),alb,.4)*(.3*pow(df,14.)+.35*pow(df,48.))*mix(1.,.35,u_topnat);
     vec3 hot=vec3(1.6,1.15,.7);
-    v_c=vec4(mix(hot,base,smoothstep(.3,1.,m))+vec3(.45,.3,.12)*exp(-max(tt-1.2,0.)*2.5)*m+vec3(.9,.18,.25)*bt*.55*m,1.);v_k=9.;
+    v_c=vec4(mix(hot,base,smoothstep(.3,1.,m))+vec3(.45,.3,.12)*exp(-max(tt-1.2,0.)*2.5)*m+alb*bt*.6*m,1.);v_k=9.;
     gl_PointSize=psz(a_c.w,v);return;}
   if(kind>7.5){vec3 v=p+vec3(sin(u_t*.05+sd*9.),cos(u_t*.04+sd*7.),0.)*.06;v=tl(v);float dep=u_D-v.z;
     gl_Position=vec4(v.x*u_f*u_k/dep/u_asp,(v.y+u_yo)*u_f*u_k/dep,0.,1.);
@@ -179,8 +180,8 @@ void main(){
     return;
   }
   if(kind>6.5){gl_Position=proj(tl(C0));gl_PointSize=min(u_res.y*.24*sqrt(u_k),512.);
-    if(u_tmode>1.5){float bt=beat();v_c=vec4(mix(col,vec3(1.,.32,.4),.85),u_ig*(.75+.9*bt));return;}
-    v_c=vec4(col,u_ig*(.88+.12*sin(u_t*qf(2.1))));return;}
+    if(u_tmode>1.5){float bt=beat();v_c=vec4(mix(col,gcol,.9),u_ig*(.75+.9*bt));return;}
+    v_c=vec4(mix(col,gcol,.5),u_ig*(.88+.12*sin(u_t*qf(2.1))));return;}
   float tw=1.;
   if(kind>2.5&&kind<3.5){float ph=sin(u_t*qf(.25+fract(sd*7.3)*.45)+sd*40.);
     tw=u_tw<.5?.85:fract(sd*3.7)<.65?pow(smoothstep(-.6,1.,ph),1.6):.72+.28*ph;
@@ -199,7 +200,7 @@ void main(){vec2 q=gl_PointCoord*2.-1.;float d=dot(q,q);
     vec2 g=vec2(r.x+r.y,r.x-r.y)*.7071;
     float ray=exp(-abs(r.x)*130.)*pow(max(0.,1.-abs(r.y)),4.)*1.1+exp(-abs(r.y)*130.)*pow(max(0.,1.-abs(r.x)*1.5),4.)*.7
       +(exp(-abs(g.x)*150.)*pow(max(0.,1.-abs(g.y)*2.6),4.)+exp(-abs(g.y)*150.)*pow(max(0.,1.-abs(g.x)*2.6),4.))*.45;
-    a=ray+exp(-d*600.)*1.6+exp(-l*14.)*.12;}
+    a=(ray*.75+exp(-d*900.)*.5+exp(-l*16.)*.06)*smoothstep(0.,.04,l);}   // 光芒从星心放出去，但不盖住星星本身
   else if(v_k>11.5){float l=sqrt(d);a=exp(-d*40.)*.8+exp(-l*8.)*.2;}
   else if(v_k>7.5&&v_k<8.5){float l=sqrt(d);if(l>1.)discard;
     float edge=smoothstep(1.,.86,l);float rimv=smoothstep(.55,.93,l)*smoothstep(1.,.9,l);
@@ -273,7 +274,7 @@ export class TreeEngine {
   fit() {
     if (!this.geo) { this.K = 1; this.yo = 0.12; return; }
     const g = this.geo, asp = this.W / this.H;
-    const top = g.YB + g.H + 0.34 + (this.cfg.top === 'none' ? -0.2 : 0), bot = g.YB - 0.18, yc = (top + bot) / 2, hh = (top - bot) / 2;
+    const tz = (TOPPERS[this.cfg.top] || {}).size, top = g.YB + g.H + (tz ? tz * 2 + 0.06 : 0.14), bot = g.YB - 0.18, yc = (top + bot) / 2, hh = (top - bot) / 2;
     const halfW = g.w * 1.08 + 0.12;
     this.yo = -yc;
     const Dn = this.D - halfW * 0.75;   // 前面的枝离镜头更近，看起来更大，按近处算
@@ -395,7 +396,8 @@ export class TreeEngine {
       for (let i = 0, n = Math.round(380 * Q); i < n; i++) st(16, [0, 0, 0], R() < 0.7 ? [1, 0.86, 0.55] : [0.85, 0.92, 1], 0, (small ? 1.6 : 1.3) * (0.7 + R() * 0.8), R());
     }
     if (cfg.top === 'heart') for (const q of topperPoints('heart', R, Math.round(1400 * Q))) st(16, [q[0], q[1], q[2]], [1, 0.3, 0.38], 0, small ? 1.4 : 1.15, R());
-    for (const q of topperPoints(cfg.top, R, Math.round(5200 * Q))) {   // 树顶：法线放在颜色位置，原色放在 a_c
+    const TP = topperPoints(cfg.top, R, Math.round(5200 * Q)); this.topLift = TP.lift || 0;
+    for (const q of TP) {   // 树顶：法线放在颜色位置，原色放在 a_c
       const id = pt(9, 9, 0, 1, 0, 0, {}, [q[3], q[4], q[5]], [q[0], q[1], q[2]], 1);
       P[id * 14 + 8] = q[6]; P[id * 14 + 9] = q[7]; P[id * 14 + 10] = q[8]; P[id * 14 + 11] = small ? 1.3 : 1.05; P[id * 14 + 13] = R();
     }
@@ -463,7 +465,7 @@ export class TreeEngine {
       if (!show) { D[d] = 0; D[d + 1] = FAR; D[d + 2] = 0; continue; }
       D[d] = x; D[d + 1] = y; D[d + 2] = z; D[d + 7] = rho;
     }
-    this.c0 = [leanX, YB + H - 0.01, leanZ]; this.p0 = [0, YB - 0.3, 0];
+    this.c0 = [leanX, YB + H - 0.01 + (this.topLift || 0), leanZ]; this.p0 = [0, YB - 0.3, 0];
   }
 
   // 上色：针叶按调色板（纯色 / 撞色 / 渐变 / 自定义），彩灯按灯色
