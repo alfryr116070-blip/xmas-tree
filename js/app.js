@@ -1,4 +1,4 @@
-import { TreeEngine, PALETTES, LIGHT_SETS, SHAPES, DEFAULT, paletteOf } from './engine.js';
+import { TreeEngine, PALETTES, LIGHT_SETS, SHAPES, DEFAULT, paletteOf, BGS } from './engine.js';
 import { TOPPERS, topperIcon, METALS, DECOS, DECO_COLORS, LIGHT_COLORS, MINE, prepareImage, setMineDeco } from './shapes.js';
 import { GIFEncoder, quantize, applyPalette } from '../vendor/gifenc.esm.js';
 
@@ -22,7 +22,7 @@ function loadState() {
 }
 function unpack(j) {
   if (!j || !j.c) return false;
-  cfg = { ...JSON.parse(JSON.stringify(DEFAULT)), ...j.c, shape: { ...DEFAULT.shape, ...(j.c.shape || {}) } };
+  cfg = { ...JSON.parse(JSON.stringify(DEFAULT)), ...j.c, shape: { ...DEFAULT.shape, ...(j.c.shape || {}) }, bg: { ...DEFAULT.bg, ...(j.c.bg || {}) } };
   decos = (j.d || []).map(a => ({ t: a[0], c: a[1], s: a[2], u: a[3], th: a[4], seed: a[5], born: 0 }));
   return true;
 }
@@ -47,7 +47,7 @@ function apply(opts = {}) {   // 每一帧最多更新一次：拖滑块时树�
 // ---------- 拖动转树、点树挂装饰 ----------
 let down = null;
 stage.addEventListener('pointerdown', e => {
-  if (e.target.closest('#replay')) return;
+  if (e.target.closest('#replay,#preview')) return;
   stage.setPointerCapture(e.pointerId);
   down = { x: e.clientX, y: e.clientY, last: e.clientX, moved: 0, t: performance.now() };
   eng.drag = true;
@@ -61,7 +61,7 @@ stage.addEventListener('pointerup', e => {
   if (!down) return;
   const tap = down.moved < 8 && performance.now() - down.t < 500;
   down = null; eng.drag = false;
-  if (tap && activeTab === 'deco') place(e.clientX, e.clientY);
+  if (tap && activeTab === 'deco' && !document.body.classList.contains('preview')) place(e.clientX, e.clientY);
 });
 stage.addEventListener('pointercancel', () => { down = null; eng.drag = false; });
 
@@ -129,17 +129,31 @@ function swatches(el, items, get, set, named) {
 }
 const css = (c, g = 1.6) => `rgb(${c.map(v => Math.round(Math.pow(Math.min(1, v * g), 1 / 2.2) * 255)).join(',')})`;
 const mix3 = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
+let bellId = 0;
+function bellSvg(stops, dir) {   // 和小程序里一样的“铃铛”色块：金色的顶、亮面高光、底下的小铃舌
+  const id = 'bg' + (bellId++), [x1, y1, x2, y2] = dir === 'v' ? [0, 1, 0, 0] : [0, 0, 1, 1];
+  const st = stops.map(([o, c]) => `<stop offset="${o}" stop-color="${c}"/>`).join('');
+  const body = 'M20 8C11.5 8 9.5 15.5 9.5 23.5c0 6-2.2 9-5.5 11.5h32c-3.3-2.5-5.5-5.5-5.5-11.5C30.5 15.5 28.5 8 20 8z';
+  return `<svg viewBox="0 0 40 44"><defs><linearGradient id="${id}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}">${st}</linearGradient>
+    <linearGradient id="${id}s" x1="0" y1="0" x2="0" y2="1"><stop offset=".45" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".38"/></linearGradient>
+    <linearGradient id="${id}g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6e2b6"/><stop offset="1" stop-color="#a8803e"/></linearGradient></defs>
+    <circle cx="20" cy="40" r="3" fill="url(#${id}g)"/>
+    <path d="${body}" fill="url(#${id})"/><path d="${body}" fill="url(#${id}s)"/>
+    <rect x="3" y="33.6" width="34" height="3.2" rx="1.6" fill="url(#${id})"/><rect x="3" y="33.6" width="34" height="3.2" rx="1.6" fill="#000" opacity=".25"/>
+    <ellipse cx="15" cy="17" rx="2.6" ry="6" transform="rotate(18 15 17)" fill="#fff" opacity=".42"/>
+    <circle cx="20" cy="5.2" r="3" fill="none" stroke="url(#${id}g)" stroke-width="1.8"/>
+    <path class="ring" d="M20 5.5C9.5 5.5 7 14.5 7 23c0 5-1.8 8-5.5 10.6V38.5h37v-4.9C34.8 31 33 28 33 23c0-8.5-2.5-17.5-13-17.5z"/></svg>`;
+}
 function palSwatch(k) {
-  const f = paletteOf({ ...cfg, palette: k }), P = PALETTES[k];
-  const sw = c => css(mix3(c[0], c[2], 0.25), 1.45);
-  if (P.group === 'mix') return `linear-gradient(135deg,${sw(P.mix[0])} 0 50%,${sw(P.mix[1])} 50% 100%)`;
-  if (P.group === 'grad') return `linear-gradient(0deg,${sw(f(0.05))},${sw(f(0.5))},${sw(f(0.95))})`;
-  return `radial-gradient(circle at 35% 30%,${css(f(0.5)[2], 1.05)},${sw(f(0.5))} 70%)`;
+  const f = paletteOf({ ...cfg, palette: k }), P = PALETTES[k], sw = c => css(mix3(c[0], c[2], 0.25), 1.45);
+  if (P.group === 'mix') return bellSvg([[0, sw(P.mix[0])], [0.5, sw(P.mix[0])], [0.5, sw(P.mix[1])], [1, sw(P.mix[1])]], 'd');
+  if (P.group === 'grad') return bellSvg([[0, sw(f(0.05))], [0.5, sw(f(0.5))], [1, sw(f(0.95))]], 'v');
+  return bellSvg([[0, css(f(0.5)[2], 1.05)], [1, sw(f(0.5))]], 'd');
 }
 for (const grp of ['solid', 'mix', 'grad']) {
   const el = $('#pal-' + grp); el.innerHTML = '';
   for (const [k, v] of Object.entries(PALETTES)) { if (v.group !== grp) continue;
-    const b = document.createElement('button'); b.dataset.k = k; b.innerHTML = `<i style="background:${palSwatch(k)}"></i>${v.name}`;
+    const b = document.createElement('button'); b.dataset.k = k; b.innerHTML = `${palSwatch(k)}${v.name}`;
     b.addEventListener('click', () => { cfg.palette = k; sync(); apply(); }); el.appendChild(b); }
   el._sync = () => el.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === cfg.palette)); reg(el);
 }
@@ -222,7 +236,18 @@ $('#scatter').addEventListener('click', () => {
 
 // 保存
 reg($('#bgs'));
-chips($('#bgs'), [['night', '夜空'], ['clear', '透明']], () => eng.mode ? 'clear' : 'night', k => { eng.mode = k === 'clear' ? 1 : 0; stage.classList.toggle('clear', !!eng.mode); });
+const bgc = () => { if (!cfg.bg) cfg.bg = {}; for (const k in DEFAULT.bg) if (!(k in cfg.bg)) cfg.bg[k] = DEFAULT.bg[k]; return cfg.bg; };
+chips($('#bgs'), [...Object.entries(BGS).map(([k, v]) => [k, v.name]), ['clear', '透明']], () => eng.mode ? 'clear' : bgc().base,
+  k => { if (k === 'clear') eng.mode = 1; else { eng.mode = 0; bgc().base = k; apply(); } stage.classList.toggle('clear', !!eng.mode); });
+for (const k of ['snow', 'wind', 'glitter', 'stars', 'bokeh']) { const r = $('#b-' + k);
+  r.addEventListener('input', () => { bgc()[k] = +r.value; paintRange(r); apply(); }); syncers.push(() => { r.value = bgc()[k]; paintRange(r); }); }
+for (const k of ['aurora', 'moon', 'meteor', 'ground']) { const b = $('#b-' + k);
+  b.addEventListener('click', () => { bgc()[k] = !bgc()[k]; sync(); apply(); }); syncers.push(() => b.setAttribute('aria-pressed', !!bgc()[k])); }
+
+// 预览：收起面板，整屏看树，并重播一次开场
+function setPreview(on) { document.body.classList.toggle('preview', on); $('#preview').setAttribute('aria-label', on ? '退出预览' : '预览'); if (on) { eng.auto = true; eng.replay(); } else eng.auto = activeTab !== 'deco'; }
+$('#preview').addEventListener('click', () => setPreview(!document.body.classList.contains('preview')));
+addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('preview')) setPreview(false); });
 $('#replay').addEventListener('click', () => eng.replay());
 
 function download(blob, name) {

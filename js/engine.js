@@ -80,14 +80,23 @@ export const SHAPES = {
   wild: { name: '野生', h: 3.5, w: 1.35, curve: 0.95, full: 0.8, droop: 0.65, tiers: 0.3, wild: 1 },
   little: { name: '小矮树', h: 2.5, w: 1.35, curve: 0.75, full: 1.1, droop: 0.4, tiers: 0, wild: 0.4 },
 };
+export const BGS = {
+  night: { name: '夜空', c0: [0.004, 0.006, 0.01], c1: [0.03, 0.045, 0.06] },
+  blue: { name: '深蓝', c0: [0.003, 0.008, 0.028], c1: [0.025, 0.055, 0.13] },
+  warm: { name: '暖夜', c0: [0.012, 0.006, 0.004], c1: [0.085, 0.048, 0.026] },
+  forest: { name: '墨绿', c0: [0.002, 0.009, 0.007], c1: [0.018, 0.055, 0.042] },
+  violet: { name: '紫夜', c0: [0.008, 0.004, 0.016], c1: [0.055, 0.032, 0.095] },
+  black: { name: '纯黑', c0: [0, 0, 0], c1: [0.006, 0.006, 0.008] },
+};
 export const DEFAULT = {
   shape: { ...SHAPES.classic }, preset: 'classic', palette: 'pine', lights: 'warm', nLights: 200, twinkle: true,
   snow: 0.5, berries: 110, sparkle: true, top: 'star', metal: 'gold', seed: 5,
+  bg: { base: 'night', snow: 0.4, wind: 0.15, stars: 0.5, bokeh: 0.6, glitter: 0, aurora: false, moon: false, meteor: false, ground: false },
 };
 
 // ---------- 着色器 ----------
 const VS = `attribute vec4 a_a,a_b,a_c;attribute vec2 a_d;
-uniform float u_t,u_now,u_e,u_es,u_rot,u_tilt,u_k,u_asp,u_f,u_D,u_pass,u_ig,u_sky,u_tl,u_td,u_loop,u_tw,u_yo,u_topnat,u_tmode;
+uniform float u_t,u_now,u_e,u_es,u_rot,u_tilt,u_k,u_asp,u_f,u_D,u_pass,u_ig,u_sky,u_tl,u_td,u_loop,u_tw,u_yo,u_topnat,u_tmode,u_snowA,u_wind,u_starA,u_bokA,u_glit;
 uniform vec2 u_res;uniform vec3 u_c0,u_p0,u_topc;
 varying vec4 v_c;varying float v_k;
 vec3 roty(vec3 p,float a){float c=cos(a),s=sin(a);return vec3(p.x*c-p.z*s,p.y,p.x*s+p.z*c);}
@@ -102,11 +111,15 @@ void main(){
   vec3 col=a_b.rgb;float al=1.;v_k=kind;v_c=vec4(0.);
   bool opaque=kind<2.5||(kind>8.5&&kind<9.5)||(kind>12.5&&kind<13.5);
   bool halo=(kind>2.5&&kind<3.5)||(kind>7.5&&kind<8.5)||kind>14.5;
-  bool sky=(kind>4.5&&kind<6.5)||(kind>7.5&&kind<8.5);
+  bool sky=(kind>4.5&&kind<6.5)||(kind>7.5&&kind<8.5)||kind>18.5;
   gl_Position=vec4(2.,2.,2.,1.);gl_PointSize=0.;
   if(sky&&u_sky<.5)return;
   if(u_pass>1.5){if(!halo)return;}else if((u_pass<.5)!=opaque||(kind>7.5&&kind<8.5)||kind>14.5)return;
   float TB=u_tl+u_td;vec3 C0=roty(u_c0,u_rot);
+  if(kind>18.5){if(sd>u_glit)return;                // 金色飘屑：慢慢落下、一闪一闪
+    float y=mod(p.y-u_t*rho*.6+3.5,7.)-3.5;vec3 q=vec3(mod(p.x+sin(u_t*.3+sd*20.)*.3+u_wind*u_t*.25*(.5+rho*3.)+4.5,9.)-4.5,y,p.z);
+    vec3 v=tl(roty(q,u_rot*.2));gl_Position=proj(v);float tw=pow(max(0.,sin(u_t*(2.+sd*3.)+sd*50.)),6.);
+    gl_PointSize=min(psz(sz*(1.+tw),v),20.);v_c=vec4(col,(.12+1.4*tw)*smoothstep(3.5,2.5,abs(y))*smoothstep(1.,3.,u_e));v_k=4.;return;}
   vec3 gcol=u_topnat>.5?vec3(1.,.3,.38):max(u_topc,vec3(.08))/max(.001,max(u_topc.r,max(u_topc.g,u_topc.b)));   // 树顶发的光跟着它的颜色
   if(kind>15.5){                                   // 从树顶往外散的光点
     float tt=u_es-TB,on=smoothstep(1.,2.,tt);if(on<.01)return;vec3 q;float a;
@@ -149,11 +162,11 @@ void main(){
     vec3 hot=vec3(1.6,1.15,.7);
     v_c=vec4(mix(hot,base,smoothstep(.3,1.,m))+vec3(.45,.3,.12)*exp(-max(tt-1.2,0.)*2.5)*m+alb*bt*.6*m,1.);v_k=9.;
     gl_PointSize=psz(a_c.w,v);return;}
-  if(kind>7.5){vec3 v=p+vec3(sin(u_t*.05+sd*9.),cos(u_t*.04+sd*7.),0.)*.06;v=tl(v);float dep=u_D-v.z;
+  if(kind>7.5){if(sd>u_bokA)return;vec3 v=p+vec3(sin(u_t*.05+sd*9.),cos(u_t*.04+sd*7.),0.)*.06;v=tl(v);float dep=u_D-v.z;
     gl_Position=vec4(v.x*u_f*u_k/dep/u_asp,(v.y+u_yo)*u_f*u_k/dep,0.,1.);
     gl_PointSize=min((dep-u_D)*26.*sz*u_res.y/900.*sqrt(u_k),300.);
     v_c=vec4(col,.07*rho*smoothstep(3.,6.,u_e)*(.75+.25*sin(u_t*(.2+sd*.3)+sd*20.))/(1.+.15*(dep-u_D-1.)));v_k=8.;return;}
-  if(kind>5.5&&kind<6.5){gl_Position=vec4(p.xy,.9999,1.);gl_PointSize=sz*u_res.y/900.*1.3;
+  if(kind>5.5&&kind<6.5){if(sd>u_starA)return;gl_Position=vec4(p.xy,.9999,1.);gl_PointSize=sz*u_res.y/900.*1.3;
     v_c=vec4(col,(.25+.4*sin(u_t*(.5+sd*2.)+sd*60.))*smoothstep(0.,2.,u_e)*.5);return;}
   float grow=1.;
   if(kind<4.5){
@@ -161,7 +174,7 @@ void main(){
     grow=g>0.?smoothstep(along-.08,along+.02,g):0.;
     float lag=clamp(1.-g,0.,1.);p.xz*=mix(1.,.55+.45*along,lag);p.y+=lag*.05;
   }
-  if(kind>4.5&&kind<5.5){float y=mod(p.y-u_t*rho+3.5,7.)-3.5;p=vec3(p.x+sin(u_t*.35+sd*20.)*.25,y,p.z);p=roty(p,u_rot*.2);
+  if(kind>4.5&&kind<5.5){if(sd>u_snowA)return;float y=mod(p.y-u_t*rho+3.5,7.)-3.5;p=vec3(mod(p.x+sin(u_t*.35+sd*20.)*.25+u_wind*u_t*.3*(.5+rho*4.)+4.5,9.)-4.5,y,p.z);p=roty(p,u_rot*.2);
     al=.18*smoothstep(3.5,2.5,abs(y))*smoothstep(1.,3.,u_e);}
   if(kind<.5)p.x+=sin(u_t*.8+p.y*2.1+sd*6.)*.004*along;
   vec3 pr=roty(p,u_rot);vec3 v=tl(pr);
@@ -219,13 +232,25 @@ void main(){vec3 c=texture2D(u_tex,v_uv).rgb*.2270;
 c+=(texture2D(u_tex,v_uv+u_dir*1.3846).rgb+texture2D(u_tex,v_uv-u_dir*1.3846).rgb)*.3162;
 c+=(texture2D(u_tex,v_uv+u_dir*3.2308).rgb+texture2D(u_tex,v_uv-u_dir*3.2308).rgb)*.0703;
 gl_FragColor=vec4(c,1.);}`;
-const COMP = `precision mediump float;varying vec2 v_uv;uniform sampler2D u_scene,u_b1;uniform vec2 u_res;uniform float u_t,u_asp,u_mode;
+const COMP = `precision mediump float;varying vec2 v_uv;uniform sampler2D u_scene,u_b1;uniform vec2 u_res;uniform float u_t,u_asp,u_mode,u_aur,u_moon,u_met;uniform vec3 u_bg0,u_bg1;
 float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
+float h1(float x){return fract(sin(x*91.17)*43758.5453);}
+vec3 sky(vec2 uv){vec3 c=vec3(0.);vec2 q=uv*vec2(u_asp,1.);
+  if(u_aur>.5)for(int i=0;i<3;i++){float fi=float(i),x=q.x*1.2+fi*1.9;   // 极光：几条缓慢飘动的光帘
+    float yc=.72+.05*fi+.05*sin(x*1.6+u_t*.06+fi*2.)+.025*sin(x*4.3-u_t*.1+fi);float d=uv.y-yc;
+    float cur=(smoothstep(-.015,.01,d)*exp(-max(d,0.)*(6.-fi))*(.55+.45*sin(x*23.+u_t*.25+fi*5.)*sin(x*7.-u_t*.13)))+exp(-d*d*900.)*.6;
+    vec3 col=mix(vec3(.08,.85,.5),vec3(.45,.25,.95),clamp(d*4.+fi*.3,0.,1.));c+=col*cur*.11*(.7+.3*sin(u_t*.2+fi));}
+  if(u_moon>.5){vec2 mc=vec2(u_asp*.84,.84);float r=.045,l=length(q-mc);   // 一弯月亮
+    float disc=smoothstep(r,r-.003,l)*smoothstep(r*.78,r*.98,length(q-mc-vec2(.022,.012)));c+=vec3(1.,.93,.78)*disc*.95+vec3(1.,.9,.7)*exp(-l*13.)*.09;}
+  if(u_met>.5){for(int i=0;i<2;i++){float fi=float(i),P=6.+fi*3.7,id=floor((u_t+fi*2.3)/P),f=fract((u_t+fi*2.3)/P);   // 偶尔划过的流星
+    if(f<.12){vec2 st=vec2((.25+h1(id+fi*7.)*.7)*u_asp,.62+h1(id*1.7+fi)*.33),dir=normalize(vec2(-1.,-.42));float pr=f/.12;vec2 hd=st+dir*pr*.55;
+      float t=clamp(dot(hd-q,dir),0.,.2);float pe=length(q-(hd-dir*t));c+=vec3(1.,.95,.85)*exp(-pe*pe*2.5e5)*(1.-t/.2)*sin(pr*3.1416)*.9;}}}
+  return c;}
 void main(){vec4 S=texture2D(u_scene,v_uv);vec3 s=S.rgb;vec3 b=texture2D(u_b1,v_uv).rgb;
   if(u_mode>1.5){vec3 c=1.-exp(-(s+b*1.15)*1.25);float a=step(.98,S.a);gl_FragColor=vec4(c*a,a);return;}
   if(u_mode>.5){vec3 c=1.-exp(-(s+b*1.15)*1.25);float a=clamp(max(S.a,max(c.r,max(c.g,c.b))*1.15),0.,1.);gl_FragColor=vec4(min(c,vec3(a)),a);return;}
   vec2 g=(v_uv-vec2(.5,.42))*vec2(u_asp,1.);
-  vec3 bg=mix(vec3(.004,.006,.01),vec3(.03,.045,.06),exp(-dot(g,g)*2.2));
+  vec3 bg=mix(u_bg0,u_bg1,exp(-dot(g,g)*2.2))+sky(v_uv);
   vec3 c=bg+s+b*1.15;c=1.-exp(-c*1.25);
   vec2 v=(v_uv-.5)*vec2(u_asp,1.);c*=1.-.45*smoothstep(.45,1.1,length(v));
   c+=(h(v_uv*u_res+fract(u_t*7.)*91.)-.5)*.022;
@@ -274,7 +299,7 @@ export class TreeEngine {
   fit() {
     if (!this.geo) { this.K = 1; this.yo = 0.12; return; }
     const g = this.geo, asp = this.W / this.H;
-    const tz = (TOPPERS[this.cfg.top] || {}).size, top = g.YB + g.H + (tz ? tz * 2 + 0.06 : 0.14), bot = g.YB - 0.18, yc = (top + bot) / 2, hh = (top - bot) / 2;
+    const tz = (TOPPERS[this.cfg.top] || {}).size, top = g.YB + g.H + (tz ? tz * 2 + 0.06 : 0.14), bot = g.YB - (this.cfg.bg && this.cfg.bg.ground ? 0.5 : 0.18), yc = (top + bot) / 2, hh = (top - bot) / 2;
     const halfW = g.w * 1.08 + 0.12;
     this.yo = -yc;
     const Dn = this.D - halfW * 0.75;   // 前面的枝离镜头更近，看起来更大，按近处算
@@ -304,7 +329,7 @@ export class TreeEngine {
     const c = this.cfg, J = JSON.stringify;
     if (!old || old.seed !== c.seed || old.top !== c.top || old.topImg !== c.topImg || !this.S) this.buildTree();
     else {
-      const lay = J(old.shape) !== J(c.shape) || old.snow !== c.snow || old.berries !== c.berries || old.nLights !== c.nLights || old.sparkle !== c.sparkle || (old.lights === 'none') !== (c.lights === 'none');
+      const lay = J(old.shape) !== J(c.shape) || old.snow !== c.snow || old.berries !== c.berries || old.nLights !== c.nLights || old.sparkle !== c.sparkle || J(old.bg && old.bg.ground) !== J(c.bg && c.bg.ground) || J(old.shape) !== J(c.shape) || (old.lights === 'none') !== (c.lights === 'none');
       const col = old.palette !== c.palette || J(old.custom) !== J(c.custom) || old.lights !== c.lights;
       if (lay) this.layout(); if (col) this.colorize();
       if (lay || col) this.upload(col ? ['dyn', 'stat'] : ['dyn']);
@@ -385,9 +410,11 @@ export class TreeEngine {
       const q = spots[Math.floor(R() * spots.length)];
       pt(8, 4, 1.6 + R() * 1.6, 1, TL + TD + 0.8 + R(), 1, { 1: q.id, 2: (R() - 0.5) * 0.05, 3: (R() - 0.5) * 0.05, 4: (R() - 0.5) * 0.05 }, R() < 0.7 ? [1, 0.82, 0.5] : [0.85, 0.95, 1]);
     }
+    for (let i = 0, n = Math.round(7000 * Q); i < n; i++) pt(10, 1, 0.9 + R() * 0.9, 1, 0, 0.1, { 1: Math.pow(R(), 0.62), 2: R() * TAU, 3: R() }, R() < 0.08 ? [1, 0.97, 0.9] : [0.82, 0.87, 0.93]);
     const st = (kind, pos, col, rho, size, extra) => { const id = pt(9, kind, size, 0, 0, 0, {}, col, pos, rho); if (extra != null) P[id * 14 + 13] = extra; return id; };
-    for (let i = 0, n = Math.round(900 * Q); i < n; i++) st(5, [(R() - 0.5) * 9, R() * 7 - 3.5, (R() - 0.5) * 7], [0.9, 0.94, 1], 0.06 + R() * 0.16, 1.4 + R() * 2.6);
-    for (let i = 0, n = Math.round(500 * Q); i < n; i++) st(6, [R() * 2 - 1, R() * 0.95 + 0.05, 0], [0.8, 0.88, 1], 0, 0.7 + Math.pow(R(), 3) * 2);
+    for (let i = 0, n = Math.round(2200 * Q); i < n; i++) st(5, [(R() - 0.5) * 9, R() * 7 - 3.5, (R() - 0.5) * 7], [0.9, 0.94, 1], 0.06 + R() * 0.16, 1.4 + R() * 2.6);
+    for (let i = 0, n = Math.round(900 * Q); i < n; i++) st(19, [(R() - 0.5) * 9, R() * 7 - 3.5, (R() - 0.5) * 6], R() < 0.75 ? [1, 0.8, 0.45] : [1, 0.92, 0.75], 0.05 + R() * 0.1, 1.1 + R() * 1.4);
+    for (let i = 0, n = Math.round(1000 * Q); i < n; i++) st(6, [R() * 2 - 1, R() * 0.95 + 0.05, 0], [0.8, 0.88, 1], 0, 0.7 + Math.pow(R(), 3) * 2);
     if (cfg.top !== 'none') st(7, [0, 0, 0], [1, 0.86, 0.6], 0, 1);
     for (let i = 0, n = Math.round(1400 * Q); i < n; i++) st(10, [0, 0, 0], [1, 0.84, 0.58], 0, small ? 1.5 : 1.15, R());
     st(12, [0, 0, 0], [1, 0.88, 0.65], 0, 1);
@@ -401,7 +428,7 @@ export class TreeEngine {
       const id = pt(9, 9, 0, 1, 0, 0, {}, [q[3], q[4], q[5]], [q[0], q[1], q[2]], 1);
       P[id * 14 + 8] = q[6]; P[id * 14 + 9] = q[7]; P[id * 14 + 10] = q[8]; P[id * 14 + 11] = small ? 1.3 : 1.05; P[id * 14 + 13] = R();
     }
-    for (let i = 0, n = small ? 16 : 24; i < n; i++) {
+    for (let i = 0, n = small ? 28 : 40; i < n; i++) {
       const side = i % 2 ? 1 : -1, x = side * (1.2 + Math.pow(R(), 0.8) * 2.6), y = -2 + R() * 4.3, z = -1.2 - Math.pow(R(), 0.7) * 3.2;
       const k = R(), col = k < 0.55 ? [1, 0.72, 0.42] : k < 0.82 ? [1, 0.88, 0.7] : k < 0.92 ? [1, 0.42, 0.32] : [0.7, 0.86, 1];
       st(8, [x, y, z], col, 0.35 + 0.65 * Math.pow(R(), 1.5), 0.45 + R() * 0.75);
@@ -459,6 +486,10 @@ export class TreeEngine {
         if (type === 6 && A[o + 5] >= nBer) show = 0;
         if (type === 7 && A[o + 5] >= nLit) show = 0;
         if (type === 8 && !spark) show = 0;
+      } else if (type === 10) {
+        const rr = A[o + 1], a = A[o + 2], W = s.w * 1.3 + 0.25;
+        const rw = rr * (1 + 0.12 * Math.sin(a * 3 + 1) + 0.08 * Math.sin(a * 7)); x = Math.cos(a) * rw * W; z = Math.sin(a) * rw * W * 0.92; y = YB - 0.24 + 0.1 * (1 - rr * rr) + A[o + 3] * 0.015 * (1 - rr); rho = 0.85 - 0.5 * rr; lean = false;
+        if (!(cfg.bg && cfg.bg.ground)) show = 0;
       } else continue;   // 不随形状变化的点
       if (lean) { const k = (y - YB) / H; x += leanX * k; z += leanZ * k; }
       vis[i] = show;
@@ -572,6 +603,8 @@ export class TreeEngine {
     set('u_t', o.t); set('u_now', o.now); set('u_e', o.e); set('u_es', o.es); set('u_rot', this.rot); set('u_tilt', this.TILT); set('u_k', this.K);
     set('u_asp', W / H); set('u_f', this.F); set('u_D', this.D); set('u_ig', clamp((o.es - (this.TL + this.TD) - 1.2) * 1.2, 0, 1) * (this.cfg.top === 'none' ? 0 : 1));
     set('u_sky', o.sky); set('u_tl', this.TL); set('u_td', this.TD); set('u_loop', o.loop || 0); set('u_tw', this.cfg.twinkle ? 1 : 0); set('u_yo', this.yo);
+    const bg = { ...DEFAULT.bg, ...(this.cfg.bg || {}) };
+    set('u_snowA', bg.snow); set('u_wind', bg.wind); set('u_starA', bg.stars); set('u_bokA', bg.bokeh); set('u_glit', bg.glitter);
     set('u_topnat', this.cfg.metal === 'natural' ? 1 : 0); set('u_tmode', this.cfg.top === 'north' ? 1 : this.cfg.top === 'heart' ? 2 : 0);
     set3('u_c0', this.c0); set3('u_p0', this.p0); set3('u_topc', metal.c);
     gl.uniform2f(this.u(pT, 'u_res'), W, H);
@@ -590,6 +623,9 @@ export class TreeEngine {
     }
     this.quad(this.pC, [['u_scene', this.T.s], ['u_b1', this.T.a]], null, () => {
       gl.uniform2f(this.u(this.pC, 'u_res'), W, H); gl.uniform1f(this.u(this.pC, 'u_t'), o.t); gl.uniform1f(this.u(this.pC, 'u_asp'), W / H); gl.uniform1f(this.u(this.pC, 'u_mode'), o.mode);
+      const bg = { ...DEFAULT.bg, ...(this.cfg.bg || {}) }, B = BGS[bg.base] || BGS.night;
+      gl.uniform3f(this.u(this.pC, 'u_bg0'), ...B.c0); gl.uniform3f(this.u(this.pC, 'u_bg1'), ...B.c1);
+      gl.uniform1f(this.u(this.pC, 'u_aur'), bg.aurora ? 1 : 0); gl.uniform1f(this.u(this.pC, 'u_moon'), bg.moon ? 1 : 0); gl.uniform1f(this.u(this.pC, 'u_met'), bg.meteor ? 1 : 0);
     });
   }
   attrs(p, b, list, stride) { const gl = this.gl; gl.bindBuffer(gl.ARRAY_BUFFER, b); for (const [n, s, o] of list) { const l = gl.getAttribLocation(p, n); if (l < 0) continue; gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, s, gl.FLOAT, false, stride * 4, o * 4); } }
