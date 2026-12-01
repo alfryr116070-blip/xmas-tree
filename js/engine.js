@@ -302,7 +302,7 @@ export class TreeEngine {
     this.cfg = JSON.parse(JSON.stringify(cfg));
     this.geo = this.geometry(this.cfg);
     const c = this.cfg, J = JSON.stringify;
-    if (!old || old.seed !== c.seed || old.top !== c.top || !this.S) this.buildTree();
+    if (!old || old.seed !== c.seed || old.top !== c.top || old.topImg !== c.topImg || !this.S) this.buildTree();
     else {
       const lay = J(old.shape) !== J(c.shape) || old.snow !== c.snow || old.berries !== c.berries || old.nLights !== c.nLights || old.sparkle !== c.sparkle || (old.lights === 'none') !== (c.lights === 'none');
       const col = old.palette !== c.palette || J(old.custom) !== J(c.custom) || old.lights !== c.lights;
@@ -517,6 +517,7 @@ export class TreeEngine {
       let sd = (d.seed || idx + 1) * 104729 + 7; const R = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
       const col = T.light ? (LIGHT_COLORS[d.c] || LIGHT_COLORS.warm) : (DECO_COLORS[d.c] || DECO_COLORS[T.defaultColor || 'red']);
       const K = 1.35, sc = (d.s || 1) * K, pts = T.make(R, col, sc, this.Q * 1.6), f = this.decoFrame(d, K), { c, out, tan } = f;
+      if (!pts.length) return;
       if (T.hang) { const top = Math.max(...pts.map(q => q[1])), len = (0.06 + 0.03 * R()) * sc;   // 一根细线把它吊在枝上
         for (let j = 0, n = Math.round(40 * sc * this.Q); j < n; j++) { const t = R(); pts.push([(R() - 0.5) * 0.002, top + t * len, -0.01 * t * sc, 0, 0, 1, 0.75, 0.6, 0.3, 0.6, 13, 0.55]); } }
       const tf = v => [tan[0] * v[0] + out[0] * v[2], v[1], tan[2] * v[0] + out[2] * v[2]];

@@ -10,6 +10,151 @@ function ell(ctx, x, y, rx, ry, a = 0) { ctx.beginPath(); ctx.ellipse(x, y, rx, 
 function line(ctx, pts, w) { ctx.lineWidth = w; ctx.lineCap = ctx.lineJoin = 'round'; ctx.beginPath(); pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.stroke(); }
 function starPts(n, ro, ri, rot = Math.PI / 2) { const p = []; for (let k = 0; k < n * 2; k++) { const a = rot + k / (n * 2) * TAU, r = k % 2 ? ri : ro; p.push([Math.cos(a) * r, Math.sin(a) * r]); } return p; }
 
+// ---------- 自己导入的图片 ----------
+export const MINE = { top: null, deco: null, decoCells: null };
+// 把一张图缩到最长边 256，去掉背景：本来就透明就保留透明；否则从四周的底色开始往里“抹掉”相近的颜色
+export function prepareImage(img, max = 256) {
+  const k = Math.min(1, max / Math.max(img.width, img.height)), w = Math.max(1, Math.round(img.width * k)), h = Math.max(1, Math.round(img.height * k));
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const c = cv.getContext('2d', { willReadFrequently: true });
+  c.drawImage(img, 0, 0, w, h);
+  const id = c.getImageData(0, 0, w, h), d = id.data;
+  let clear = 0; for (let i = 3; i < d.length; i += 4) if (d[i] < 200) clear++;
+  if (clear < w * h * 0.03) {
+    const edge = []; for (let x = 0; x < w; x++) edge.push(x, (h - 1) * w + x); for (let y = 0; y < h; y++) edge.push(y * w, y * w + w - 1);
+    const cols = edge.map(i => [d[i * 4], d[i * 4 + 1], d[i * 4 + 2]]).sort((a, b) => (a[0] + a[1] + a[2]) - (b[0] + b[1] + b[2]));
+    const bg = cols[cols.length >> 1], tol = 48, seen = new Uint8Array(w * h), st = [];
+    const near = i => Math.abs(d[i * 4] - bg[0]) + Math.abs(d[i * 4 + 1] - bg[1]) + Math.abs(d[i * 4 + 2] - bg[2]) < tol * 1.8;
+    for (const i of edge) if (!seen[i] && near(i)) { seen[i] = 1; st.push(i); }
+    while (st.length) { const i = st.pop(), x = i % w, y = (i / w) | 0; d[i * 4 + 3] = 0;
+      for (const j of [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, y > 0 ? i - w : -1, y < h - 1 ? i + w : -1]) if (j >= 0 && !seen[j] && near(j)) { seen[j] = 1; st.push(j); } }
+    c.putImageData(id, 0, 0);
+  }
+  return cv;
+}
+function drawMine(c, img) {   // 画到 [-1,1] 的方框里（y 朝上，所以要翻过来）
+  if (!img) return; const s = 1.9 / Math.max(img.width, img.height), w = img.width * s, h = img.height * s;
+  c.save(); c.scale(1, -1); c.drawImage(img, -w / 2, -h / 2, w, h); c.restore();
+}
+export function setMineDeco(cv) {   // 挂件用：先把图片里不透明的像素记下来
+  MINE.deco = cv; if (!cv) { MINE.decoCells = null; return; }
+  const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data, cells = [], m = Math.max(cv.width, cv.height);
+  for (let y = 0; y < cv.height; y++) for (let x = 0; x < cv.width; x++) { const i = (y * cv.width + x) * 4; if (d[i + 3] > 110) cells.push([(x - cv.width / 2) / m * 2, -(y - cv.height / 2) / m * 2, d[i], d[i + 1], d[i + 2]]); }
+  MINE.decoCells = cells;
+}
+
+// ---------- 鹿：用参数画出来的剪影（选的是第 8 版：扬蹄直立、大鹿角） ----------
+const D2R = Math.PI / 180;
+const P = (x, y) => [x, y];
+const add = (a, b) => [a[0] + b[0], a[1] + b[1]];
+const dirv = (deg, l) => [Math.cos(deg * D2R) * l, Math.sin(deg * D2R) * l];
+function spline(c, pts, closed = true) {   // 过所有点的平滑曲线
+  const n = pts.length, g = i => pts[(i + n) % n];
+  c.beginPath(); c.moveTo(...pts[0]);
+  const last = closed ? n : n - 1;
+  for (let i = 0; i < last; i++) {
+    const p0 = closed ? g(i - 1) : pts[Math.max(0, i - 1)], p1 = g(i), p2 = closed ? g(i + 1) : pts[Math.min(n - 1, i + 1)], p3 = closed ? g(i + 2) : pts[Math.min(n - 1, i + 2)];
+    c.bezierCurveTo(p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6, p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6, p2[0], p2[1]);
+  }
+  if (closed) c.closePath();
+}
+function taper(c, pts, w0, w1) {   // 一头粗一头细的肢体
+  const n = pts.length, L = [], R = [];
+  for (let i = 0; i < n; i++) {
+    const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1;
+    const w = (w0 + (w1 - w0) * i / (n - 1)) / 2, nx = -dy / l * w, ny = dx / l * w;
+    L.push([pts[i][0] + nx, pts[i][1] + ny]); R.push([pts[i][0] - nx, pts[i][1] - ny]);
+  }
+  spline(c, [...L, ...R.reverse()]); c.fill();
+  for (let i = 0; i < n; i++) { const w = (w0 + (w1 - w0) * i / (n - 1)) / 2; c.beginPath(); c.arc(pts[i][0], pts[i][1], w, 0, TAU); c.fill(); }
+}
+function chain(root, segs) { const pts = [root]; let p = root; for (const [a, l] of segs) { p = add(p, dirv(a, l)); pts.push(p); } return pts; }
+const rot = (p, o, a) => { const c = Math.cos(a * D2R), s = Math.sin(a * D2R), x = p[0] - o[0], y = p[1] - o[1]; return [o[0] + x * c - y * s, o[1] + x * s + y * c]; };
+
+// 一只鹿：身体、脖子、头、耳朵、四条腿、尾巴、鹿角都由参数决定
+function deer(c, o) {
+  const k = o.scale || 1, cx = o.x || 0, cy = o.y || 0, L = 0.9 * k * (o.long || 1), H = 0.36 * k * (o.deep || 1), tilt = o.tilt || 0, O = [cx, cy];
+  const B = (x, y) => rot([cx + x * L, cy + y * H], O, tilt);
+  const near = o.color || '#e2b765', far = o.far || '#a8803e';
+  const legW = (o.legW || 1) * 0.062 * k, hl = H * 1.3 * (o.legLen || 1);
+  const sh = B(-0.32, -0.15), hp = B(0.33, -0.02);
+  const leg = (root, segs, w0, w1, col) => { c.fillStyle = col; const pts = chain(root, segs); taper(c, pts, w0, w1); const e = pts[pts.length - 1]; c.beginPath(); c.ellipse(e[0], e[1] - 0.005, w1 * 0.75, w1 * 0.55, 0, 0, TAU); c.fill(); return pts; };
+  const F = o.front || [[-92, 0.5], [-90, 0.62]], F2 = o.front2 || F.map(([a, l]) => [a + 8, l]);
+  const Hd = o.hind || [[-102, 0.55], [-62, 0.5], [-95, 0.55]], H2 = o.hind2 || Hd.map(([a, l]) => [a - 8, l]);
+  const sc = segs => segs.map(([a, l]) => [a + (o.world ? 0 : tilt), l * hl]);
+  // 远侧的腿
+  leg(add(sh, [0.05 * k, 0]), sc(F2), legW * 1.5, legW * 0.52, far);
+  leg(add(hp, [-0.05 * k, 0.02 * k]), sc(H2), legW * 2, legW * 0.52, far);
+  // 远侧鹿角
+  const nb = B(-0.4, 0.32), nA = (o.neck != null ? o.neck : 118) + (o.world ? 0 : tilt), nL = (o.neckLen || 0.42) * k;
+  const hb = add(nb, dirv(nA, nL)), hA = (o.head != null ? o.head : 205) + (o.world ? 0 : tilt);
+  if (o.antler !== 'none') antlers(c, add(hb, dirv(hA + 160, 0.03 * k)), k * (o.antlerK || 1), o, far, true);
+  // 身体
+  c.fillStyle = near;
+  spline(c, [B(-0.47, 0.3), B(-0.28, 0.48), B(0.1, 0.36), B(0.42, 0.4), B(0.54, 0.12), B(0.44, -0.26), B(0.25, -0.3), B(0.02, -0.26), B(-0.3, -0.46), B(-0.52, -0.12)]); c.fill();
+  // 脖子、头
+  taper(c, [B(-0.36, 0.05), add(B(-0.38, 0.3), dirv(nA, nL * 0.5)), hb], H * 0.95, H * 0.42);
+  const tip = add(hb, dirv(hA, 0.27 * k * (o.headLen || 1)));
+  taper(c, [add(hb, dirv(hA + 180, 0.02 * k)), add(hb, dirv(hA, 0.15 * k)), tip], H * 0.55, H * 0.22);
+  c.beginPath(); const ea = hA + (o.earA || 140), eb = add(hb, dirv(hA + 90, 0.04 * k));   // 耳朵
+  const et = add(eb, dirv(ea, 0.14 * k * (o.ear || 1)));
+  c.moveTo(...add(eb, dirv(ea + 90, 0.03 * k))); c.quadraticCurveTo(...add(add(eb, et).map(v => v / 2), dirv(ea + 90, 0.05 * k * (o.ear || 1))), ...et);
+  c.quadraticCurveTo(...add(add(eb, et).map(v => v / 2), dirv(ea - 90, 0.02 * k)), ...add(eb, dirv(ea - 90, 0.02 * k))); c.fill();
+  // 近侧腿
+  leg(sh, sc(F), legW * 1.7, legW * 0.55, near);
+  leg(hp, sc(Hd), legW * 2.3, legW * 0.55, near);
+  c.fillStyle = near; { const q = B(0.38, -0.02); c.beginPath(); c.ellipse(q[0], q[1], H * 0.3, H * 0.44, (tilt - 20) * D2R, 0, TAU); c.fill(); }   // 后腿根的肌肉
+  // 尾巴
+  const tb = B(0.52, 0.32); taper(c, [tb, add(tb, dirv(30 + tilt + (o.tailA || 0), 0.06 * k * (o.tail || 1))), add(tb, dirv(60 + tilt + (o.tailA || 0), 0.1 * k * (o.tail || 1)))], 0.06 * k, 0.02 * k);
+  if (o.antler !== 'none') antlers(c, hb, k * (o.antlerK || 1), o, o.horn || near, false);
+  // 眼睛、斑点等镂空
+  c.globalCompositeOperation = 'destination-out';
+  const eye = add(hb, dirv(hA, 0.09 * k)); c.beginPath(); c.ellipse(...add(eye, dirv(hA + 90, 0.025 * k)), 0.016 * k, 0.011 * k, hA * D2R, 0, TAU); c.fill();
+  if (o.spots) for (const [x, y, r] of o.spots) { const q = B(x, y); c.beginPath(); c.arc(q[0], q[1], r * k, 0, TAU); c.fill(); }
+  if (o.cuts) { c.lineWidth = 0.014; c.strokeStyle = '#000'; for (const seg of o.cuts) { c.beginPath(); seg.forEach((p, i) => { const q = B(...p); i ? c.lineTo(...q) : c.moveTo(...q); }); c.stroke(); } }
+  c.globalCompositeOperation = 'source-over';
+  return { hb, hA, tip, sh, hp };
+}
+function antlers(c, base, k, o, col, isFar) {
+  c.fillStyle = col; c.strokeStyle = col;
+  const style = o.antler || 'branch', back = (o.antlerA != null ? o.antlerA : 78) + (o.world ? 0 : (o.tilt || 0)) + (isFar ? -14 : 0), w = 0.042 * k * (o.antlerW || 1); k *= 1.25;
+  const off = isFar ? dirv(back + 90, 0.04 * k) : [0, 0], b0 = add(base, off);
+  if (style === 'branch' || style === 'stars') {
+    const beam = chain(b0, [[back + 18, 0.14 * k], [back, 0.16 * k], [back - 22, 0.16 * k], [back - 45, 0.12 * k]]);
+    taper(c, beam, w, w * 0.45);
+    const tines = [[1, back + 60, 0.12], [2, back + 48, 0.14], [3, back + 30, 0.1]];
+    if (!isFar) tines.push([1, back + 140, 0.07]);
+    for (const [i, a, l] of tines) { const t = chain(beam[i], [[a, l * 0.6 * k], [a - 15, l * 0.4 * k]]); taper(c, t, w * 0.8, w * 0.35);
+      if (style === 'stars') starAt(c, t[t.length - 1], 0.035 * k); }
+    if (style === 'stars') starAt(c, beam[beam.length - 1], 0.04 * k);
+  } else if (style === 'curl') {   // 卷曲的、像装饰艺术的鹿角
+    const pts = []; for (let i = 0; i <= 24; i++) { const t = i / 24, a = (back + 10 - t * 200) * D2R, r = (0.05 + 0.25 * t) * k; pts.push(add(b0, [Math.cos(a) * r * 0.9 - 0.08 * k * t, Math.sin(a) * r + 0.25 * k * t])); }
+    taper(c, pts, w, w * 0.5);
+  } else if (style === 'snow') {   // 雪花一样的鹿角
+    const beam = chain(b0, [[back + 10, 0.18 * k], [back, 0.18 * k], [back - 10, 0.12 * k]]);
+    taper(c, beam, w, w * 0.5);
+    for (let i = 1; i < beam.length; i++) for (const s of [1, -1]) { const t = chain(beam[i], [[back + s * 50, 0.08 * k]]); taper(c, t, w * 0.6, w * 0.3); }
+  } else if (style === 'simple') {
+    const beam = chain(b0, [[back + 15, 0.16 * k], [back - 10, 0.16 * k]]); taper(c, beam, w, w * 0.4);
+    taper(c, chain(beam[1], [[back + 55, 0.1 * k]]), w * 0.7, w * 0.3);
+  }
+}
+function starAt(c, p, r) { c.beginPath(); for (let k = 0; k < 10; k++) { const a = Math.PI / 2 + k / 10 * TAU, rr = k % 2 ? r * 0.42 : r; const q = [p[0] + Math.cos(a) * rr, p[1] + Math.sin(a) * rr]; k ? c.lineTo(...q) : c.moveTo(...q); } c.closePath(); c.fill(); }
+
+const RAMP = { world: true, tilt: -55, y: 0.05, neck: 100, head: 205, neckLen: 0.4, tailA: 50, tail: 1.5,
+  hind: [[-112, 0.42], [-70, 0.42], [-100, 0.5]], hind2: [[-145, 0.4], [-90, 0.4], [-128, 0.42]],
+  front: [[160, 0.56], [-105, 0.58]], front2: [[132, 0.56], [-140, 0.54]] };
+
+// 先在一块大画布上画一次量出范围，再缩放到 [-1,1] 的方框里
+const FIT = {};
+function fitDraw(c, key, fn) {
+  if (!FIT[key]) { const N = 600, cv = document.createElement('canvas'); cv.width = cv.height = N; const b = cv.getContext('2d', { willReadFrequently: true });
+    b.translate(N / 2, N / 2); b.scale(N / 6, -N / 6); fn(b, h => h);
+    const d = b.getImageData(0, 0, N, N).data; let x0 = N, y0 = N, x1 = 0, y1 = 0;
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (d[(y * N + x) * 4 + 3] > 10) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    const u = v => (v - N / 2) / (N / 6); FIT[key] = { cx: (u(x0) + u(x1)) / 2, cy: -(u(y0) + u(y1)) / 2, s: 1.96 / Math.max(u(x1) - u(x0), u(y1) - u(y0)) }; }
+  const f = FIT[key]; c.save(); c.scale(f.s, f.s); c.translate(-f.cx, -f.cy); fn(c); c.restore();
+}
+
 export const TOPPERS = {
   star: { name: '五角星', size: 0.17, style: 'facet', metal: 'gold' },
   north: { name: '北极星', size: 0.24, metal: 'gold', style: 'facet', bevel: 0.9, thick: 0.07,
@@ -17,31 +162,8 @@ export const TOPPERS = {
       for (let k = 0; k < 8; k++) { const a = Math.PI / 2 + k / 8 * TAU; p.push([Math.cos(a) * R8[k], Math.sin(a) * R8[k]]);
         const b = a + TAU / 16; p.push([Math.cos(b) * 0.17, Math.sin(b) * 0.17]); }
       poly(c, p); } },
-  deer: { name: '小鹿', size: 0.32, metal: 'gold', style: 'pillow', thick: 0.03, bevel: 0.06, edge: 0.5,
-    // 侧身扬起前蹄的鹿：后腿蹬地，前腿收起，昂着头，一对向后扬的鹿角
-    draw(c, col) {
-      const body = col('#b98a52'), horn = col('#d8b46a'), far = col('#8e6438');
-      const L = (pts, w, st) => { c.strokeStyle = st; line(c, pts, w); };
-      // 远侧的腿和鹿角，颜色略深
-      L([[0.14, -0.22], [0.04, -0.46], [0.14, -0.66], [0.08, -0.9]], 0.05, far);
-      L([[-0.18, 0.0], [-0.34, -0.1], [-0.27, -0.28]], 0.045, far);
-      L([[-0.55, 0.66], [-0.6, 0.8], [-0.56, 0.9], [-0.48, 0.97]], 0.034, far); L([[-0.59, 0.79], [-0.7, 0.86]], 0.026, far); L([[-0.56, 0.9], [-0.64, 0.98]], 0.024, far);
-      c.fillStyle = body;
-      c.beginPath(); c.moveTo(-0.24, 0.26); c.quadraticCurveTo(0.08, 0.14, 0.3, -0.06); c.quadraticCurveTo(0.44, -0.2, 0.34, -0.36);
-      c.quadraticCurveTo(0.12, -0.34, -0.02, -0.2); c.quadraticCurveTo(-0.22, -0.08, -0.33, 0.06); c.quadraticCurveTo(-0.36, 0.22, -0.24, 0.26); c.fill();
-      c.beginPath(); c.moveTo(-0.18, 0.22); c.quadraticCurveTo(-0.3, 0.42, -0.4, 0.62); c.lineTo(-0.52, 0.56); c.quadraticCurveTo(-0.44, 0.3, -0.36, 0.06); c.fill();   // 脖子
-      ell(c, 0.27, -0.3, 0.11, 0.15);                                                                                 // 后腿根
-      c.beginPath(); c.moveTo(-0.42, 0.66); c.quadraticCurveTo(-0.56, 0.66, -0.62, 0.58); c.lineTo(-0.73, 0.52); c.quadraticCurveTo(-0.74, 0.47, -0.69, 0.47);
-      c.quadraticCurveTo(-0.56, 0.5, -0.46, 0.53); c.closePath(); c.fill();                                            // 头和吻部
-      poly(c, [[-0.45, 0.65], [-0.33, 0.75], [-0.4, 0.62]]);                                                           // 耳朵
-      L([[0.3, -0.3], [0.2, -0.54], [0.32, -0.72], [0.27, -0.92]], 0.06, body);                                       // 近侧后腿
-      L([[-0.27, 0.06], [-0.47, -0.01], [-0.42, -0.18]], 0.05, body);                                                  // 近侧前腿，收起
-      L([[0.36, -0.12], [0.45, -0.02]], 0.05, body);                                                                   // 尾巴
-      L([[-0.5, 0.66], [-0.46, 0.8], [-0.36, 0.91], [-0.22, 0.98]], 0.04, horn);
-      L([[-0.46, 0.8], [-0.56, 0.9]], 0.03, horn); L([[-0.37, 0.9], [-0.4, 1.0]], 0.028, horn); L([[-0.28, 0.95], [-0.24, 1.04]], 0.026, horn);
-      c.globalCompositeOperation = 'destination-out'; ell(c, -0.55, 0.6, 0.018, 0.014); c.globalCompositeOperation = 'source-over';
-      c.fillStyle = col('#4a2e18'); for (const [x, y] of [[0.27, -0.94], [0.08, -0.92], [-0.42, -0.2], [-0.27, -0.3]]) ell(c, x, y, 0.035, 0.022);
-    } },
+  deer: { name: '小鹿', size: 0.35, metal: 'gold', style: 'pillow', thick: 0.028, bevel: 0.06, edge: 0.45,
+    draw(c, col = h => h) { fitDraw(c, 'deer8', (b, cc = col) => deer(b, { ...RAMP, antlerK: 1.45, antlerW: 1.15, color: cc('#c4925a'), far: cc('#8e6438'), horn: cc('#dcb977') })); } },
   bird: { name: '小鸟', size: 0.27, metal: 'snow', style: 'pillow', thick: 0.035, bevel: 0.09, edge: 0.5,
     // 展翅的白鸽，翅膀末端是一片片羽毛
     draw(c, col) {
@@ -84,6 +206,7 @@ export const TOPPERS = {
       ell(c, -0.08, 0.58, 0.032, 0.032); ell(c, 0.08, 0.58, 0.032, 0.032); for (const y of [0.1, -0.02, -0.38, -0.54]) ell(c, 0, y, 0.035, 0.035);
       poly(c, [[-0.34, 0.765], [0.34, 0.765], [0.34, 0.735], [-0.34, 0.735]]); c.globalCompositeOperation = 'source-over';
       c.fillStyle = col('#e8862a'); poly(c, [[0, 0.53], [0, 0.47], [-0.22, 0.49]]); } },
+  mine: { name: '我的图片', size: 0.24, style: 'pillow', thick: 0.03, bevel: 0.08, edge: 0.3, metal: 'natural', draw(c) { drawMine(c, MINE.top); } },
   none: { name: '不要' },
 };
 TOPPERS.star.draw = (c, col) => { c.fillStyle = col('#e9c46a'); poly(c, starPts(5, 1, 0.41)); };
@@ -97,7 +220,7 @@ export function topperIcon(type, px = 64) {
 
 // 树顶变成点：返回 [x,y,z, nx,ny,nz, r,g,b] 的列表，以树尖上的“星心”为原点
 export function topperPoints(type, R, n) {
-  const T = TOPPERS[type]; if (!T || !T.draw) return [];
+  const T = TOPPERS[type]; if (!T || !T.draw || (type === 'mine' && !MINE.top)) return [];
   const out = [];
   if (type === 'star') {                      // 五角星用真正的棱面，最锐利
     const ro = 0.17, ri = 0.07, d = 0.065, rim = [], tris = [];
@@ -228,6 +351,11 @@ export const DECOS = {
       const onRib = (o1 !== 1 && Math.abs(p[o1]) < h * 0.22) || (o2 !== 1 && Math.abs(p[o2]) < h * 0.22) || (ax === 1 && (Math.abs(p[0]) < h * 0.22 || Math.abs(p[2]) < h * 0.22));
       o.push([p[0], p[1] - 0.01 * s, p[2], ...nn, ...(onRib ? rib : col), onRib ? 0.85 : 0.35, 13, 0.9]); }
     for (const side of [1, -1]) sph(o, R, [side * 0.01 * s, h + 0.002 * s - 0.01 * s, 0], 0.009 * s, Math.round(24 * Q), rib, 0.8, 0.85);
+    return o; } },
+  mine: { name: '我的图片', hang: true, make(R, col, s, Q) { const o = [], C = MINE.decoCells; if (!C || !C.length) return o;
+    const lin = v => Math.pow(v / 255, 2.2) * 1.2, S = 0.085 * s;
+    for (let i = 0, n = Math.round(900 * Q * s * s); i < n; i++) { const q = C[(R() * C.length) | 0], j = 1 / 128;
+      o.push([(q[0] + (R() - 0.5) * j) * S, (q[1] + (R() - 0.5) * j) * S, 0.004 * s * (R() < 0.5 ? 1 : -1), 0, 0, 1, lin(q[2]), lin(q[3]), lin(q[4]), 0.25, 13, 0.8]); }
     return o; } },
   berry: { name: '红果', make(R, col, s, Q) { const o = [];
     for (let b = 0, nb = 3 + ((R() * 3) | 0); b < nb; b++) sph(o, R, [(R() - 0.5) * 0.04 * s, (R() - 0.5) * 0.03 * s, (R() - 0.5) * 0.02 * s], (0.012 + R() * 0.006) * s, Math.round(40 * Q * s), R() < 0.7 ? [0.72, 0.05, 0.06] : [0.85, 0.12, 0.07], 0.75, 0.85);

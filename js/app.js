@@ -1,5 +1,5 @@
 import { TreeEngine, PALETTES, LIGHT_SETS, SHAPES, DEFAULT, paletteOf } from './engine.js';
-import { TOPPERS, topperIcon, METALS, DECOS, DECO_COLORS, LIGHT_COLORS } from './shapes.js';
+import { TOPPERS, topperIcon, METALS, DECOS, DECO_COLORS, LIGHT_COLORS, MINE, prepareImage, setMineDeco } from './shapes.js';
 import { GIFEncoder, quantize, applyPalette } from '../vendor/gifenc.esm.js';
 
 const $ = s => document.querySelector(s);
@@ -157,12 +157,13 @@ function toggle(id, key) { const b = $('#' + id); b.addEventListener('click', ()
 toggle('twinkle', 'twinkle'); toggle('sparkle', 'sparkle');
 
 // 树顶
+const IMG_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><rect x="4" y="5" width="16" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M4.5 17l4.5-4.5 3.5 3.5 2.5-2.5 4.5 4.5"/><path d="M17 2.5v5M14.5 5h5" stroke-linecap="round"/></svg>';
 const tops = $('#toppers');
 for (const [k, v] of Object.entries(TOPPERS)) {
   const b = document.createElement('button'); b.className = 'tile'; b.dataset.k = k;
-  if (v.draw) b.appendChild(topperIcon(k, 72)); else b.insertAdjacentHTML('beforeend', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="8"/><path d="M6.5 17.5l11-11"/></svg>');
+  if (k === 'mine') b.insertAdjacentHTML('beforeend', IMG_ICON); else if (v.draw) b.appendChild(topperIcon(k, 72)); else b.insertAdjacentHTML('beforeend', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="8"/><path d="M6.5 17.5l11-11"/></svg>');
   b.insertAdjacentHTML('beforeend', `<span>${v.name}</span>`);
-  b.addEventListener('click', () => { cfg.top = k; if (v.metal) cfg.metal = v.metal; sync(); apply(); });
+  b.addEventListener('click', () => { if (k === 'mine' && (!MINE.top || cfg.top === 'mine')) return pickImage('top'); cfg.top = k; if (v.metal) cfg.metal = v.metal; sync(); apply(); });
   tops.appendChild(b);
 }
 tops._sync = () => tops.querySelectorAll('.tile').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === cfg.top)); reg(tops);
@@ -179,13 +180,14 @@ const ICON = {
   star: '<path d="M12 4l2.4 5 5.4.6-4 3.7 1.1 5.3L12 16l-4.9 2.6 1.1-5.3-4-3.7 5.4-.6z" stroke-linejoin="round"/>',
   gift: '<rect x="5" y="10" width="14" height="10" rx="1"/><path d="M4 7.5h16V10H4zM12 7.5V20"/><path d="M12 7.5c-1-2.6-4.4-3.2-4.4-1.2 0 1.2 2.4 1.2 4.4 1.2zM12 7.5c1-2.6 4.4-3.2 4.4-1.2 0 1.2-2.4 1.2-4.4 1.2z"/>',
   berry: '<circle cx="9.5" cy="14.5" r="3"/><circle cx="14.8" cy="15.2" r="2.6"/><circle cx="12.2" cy="10.6" r="2.4"/><path d="M12.2 8.2c.6-1.8 2.2-3 4.3-3.2"/>',
+  mine: IMG_ICON.replace(/^<svg[^>]*>|<\/svg>$/g, ''),
   erase: '<path d="M8.5 19.5h11M5.3 15.2l8.6-8.6a1.8 1.8 0 0 1 2.5 0l2.5 2.5a1.8 1.8 0 0 1 0 2.5l-6.6 6.6a3 3 0 0 1-2.1.9H9.6z"/><path d="M9.2 11.3l5 5"/>',
 };
 const toolsEl = $('#tools');
 for (const [k, label] of [...Object.entries(DECOS).map(([k, v]) => [k, v.name]), ['erase', '取下']]) {
   const b = document.createElement('button'); b.className = 'tile'; b.dataset.k = k;
   b.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">${ICON[k]}</svg><span>${label}</span>`;
-  b.addEventListener('click', () => { tool = k; sync(); }); toolsEl.appendChild(b);
+  b.addEventListener('click', () => { if (k === 'mine' && (!MINE.deco || tool === 'mine')) return pickImage('deco'); tool = k; sync(); }); toolsEl.appendChild(b);
 }
 toolsEl._sync = () => toolsEl.querySelectorAll('.tile').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === tool)); reg(toolsEl);
 const decoColorEl = $('#decoColors');
@@ -277,6 +279,33 @@ $('#share').addEventListener('click', async () => {
   try { await navigator.clipboard.writeText(url); hint('链接已复制，发给别人就能看到这棵树'); }
   catch (e) { prompt('复制这个链接：', url); }
 });
+
+// ---------- 导入自己的图片 ----------
+const IMGKEY = 'xmas-tree-img-v1';
+const fileIn = document.createElement('input'); fileIn.type = 'file'; fileIn.accept = 'image/*'; fileIn.style.display = 'none'; document.body.appendChild(fileIn);
+let pickFor = 'top';
+function pickImage(slot) { pickFor = slot; fileIn.value = ''; fileIn.click(); }
+function thumb(slot, cv) {
+  const tile = slot === 'top' ? tops.querySelector('.tile[data-k=mine]') : toolsEl.querySelector('.tile[data-k=mine]');
+  if (!tile || !cv) return; const old = tile.querySelector('svg,canvas,img'); const t = document.createElement('canvas'); t.width = t.height = 72;
+  const c = t.getContext('2d'), k = 64 / Math.max(cv.width, cv.height); c.drawImage(cv, 36 - cv.width * k / 2, 36 - cv.height * k / 2, cv.width * k, cv.height * k);
+  old ? old.replaceWith(t) : tile.prepend(t);
+}
+function useImage(slot, cv, fresh) {
+  if (slot === 'top') { MINE.top = cv; if (fresh || cfg.top === 'mine') { cfg.top = 'mine'; if (fresh) cfg.metal = 'natural'; cfg.topImg = Date.now(); sync(); apply(); } }
+  else { setMineDeco(cv); if (fresh) { tool = 'mine'; sync(); } eng.buildDecos(); }
+  thumb(slot, cv);
+}
+function saveImages() { try { localStorage.setItem(IMGKEY, JSON.stringify({ top: MINE.top && MINE.top.toDataURL('image/png'), deco: MINE.deco && MINE.deco.toDataURL('image/png') })); } catch (e) { hint('图片太大，这次没能存下来，刷新后需要重新导入'); } }
+fileIn.addEventListener('change', () => {
+  const f = fileIn.files[0]; if (!f) return;
+  const img = new Image(); img.onload = () => { useImage(pickFor, prepareImage(img), true); saveImages(); URL.revokeObjectURL(img.src);
+    hint(pickFor === 'top' ? '已经放到树顶。再点一下“我的图片”可以换一张' : '选好了，点树上的位置挂上去'); };
+  img.onerror = () => hint('这张图片打不开，换一张试试'); img.src = URL.createObjectURL(f);
+});
+try { const j = JSON.parse(localStorage.getItem(IMGKEY) || '{}');
+  for (const slot of ['top', 'deco']) if (j[slot]) { const im = new Image(); im.onload = () => { const cv = document.createElement('canvas'); cv.width = im.width; cv.height = im.height; cv.getContext('2d').drawImage(im, 0, 0); useImage(slot, cv, false); }; im.src = j[slot]; }
+} catch (e) { }
 
 sync(); $('#undo').disabled = true;
 if (fromLink && location.hash) hint('这是别人种的树，你也可以接着改');
