@@ -17,37 +17,47 @@ export const TOPPERS = {
       for (let k = 0; k < 8; k++) { const a = Math.PI / 2 + k / 8 * TAU; p.push([Math.cos(a) * R8[k], Math.sin(a) * R8[k]]);
         const b = a + TAU / 16; p.push([Math.cos(b) * 0.17, Math.sin(b) * 0.17]); }
       poly(c, p); } },
-  deer: { name: '小鹿', size: 0.3, metal: 'natural', style: 'pillow', thick: 0.035, bevel: 0.1,
+  deer: { name: '小鹿', size: 0.3, metal: 'gold', style: 'pillow', thick: 0.03, bevel: 0.07, edge: 0.5,
+    // 正面的鹿头，对称的大鹿角，像一件金饰
     draw(c, col) {
-      const body = col('#8a5a36'), dark = col('#5e3b22'), horn = col('#c9ae84'), belly = col('#b8875c');
+      const horn = col('#d8b46a'), face = col('#b98a52');
       c.strokeStyle = horn;
-      line(c, [[-0.44, 0.42], [-0.38, 0.6], [-0.3, 0.76], [-0.16, 0.88]], 0.05);
-      line(c, [[-0.38, 0.6], [-0.52, 0.7]], 0.042); line(c, [[-0.32, 0.73], [-0.36, 0.9]], 0.042); line(c, [[-0.22, 0.83], [-0.18, 0.98]], 0.04);
-      line(c, [[-0.5, 0.42], [-0.6, 0.58], [-0.62, 0.76]], 0.045); line(c, [[-0.6, 0.58], [-0.74, 0.62]], 0.038); line(c, [[-0.62, 0.7], [-0.54, 0.84]], 0.036);
-      c.strokeStyle = dark;
-      line(c, [[0.3, -0.22], [0.37, -0.5], [0.35, -0.74]], 0.08); line(c, [[-0.22, -0.24], [-0.26, -0.74]], 0.08);
-      c.strokeStyle = body;
-      line(c, [[0.42, -0.2], [0.48, -0.48], [0.47, -0.72]], 0.085); line(c, [[-0.1, -0.26], [-0.1, -0.74]], 0.085);
-      c.fillStyle = body; ell(c, 0.06, -0.1, 0.46, 0.22, -0.04);
-      c.strokeStyle = body; line(c, [[-0.24, -0.02], [-0.4, 0.26]], 0.2);
-      ell(c, -0.5, 0.33, 0.15, 0.1, 0.35); ell(c, -0.64, 0.26, 0.08, 0.06, 0.2);
-      c.fillStyle = belly; ell(c, 0.02, -0.2, 0.32, 0.09, -0.04); ell(c, 0.52, 0.0, 0.07, 0.09, 0.4);
-      c.fillStyle = dark; ell(c, -0.36, 0.42, 0.09, 0.04, 0.7); ell(c, -0.71, 0.27, 0.035, 0.03);
-      c.fillStyle = col('#1d140c'); ell(c, -0.52, 0.37, 0.025, 0.025);
-      c.fillStyle = col('#2a1c12'); for (const x of [-0.26, -0.1, 0.35, 0.47]) ell(c, x, -0.76, 0.05, 0.03);
+      for (const m of [1, -1]) {
+        const P = (x, y) => [x * m, y];
+        line(c, [P(0.08, 0.2), P(0.17, 0.42), P(0.32, 0.62), P(0.44, 0.8), P(0.5, 0.98)], 0.06);
+        line(c, [P(0.17, 0.42), P(0.06, 0.6), P(0.05, 0.72)], 0.04);
+        line(c, [P(0.3, 0.6), P(0.2, 0.8), P(0.22, 0.92)], 0.04);
+        line(c, [P(0.41, 0.76), P(0.6, 0.8), P(0.7, 0.92)], 0.036);
+        line(c, [P(0.25, 0.53), P(0.46, 0.52), P(0.58, 0.6)], 0.036);
+        line(c, [P(0.46, 0.52), P(0.56, 0.44)], 0.03);
+        c.fillStyle = face;
+        c.beginPath(); c.moveTo(...P(0.15, 0.1)); c.quadraticCurveTo(...P(0.4, 0.2), ...P(0.52, 0.12)); c.quadraticCurveTo(...P(0.4, 0.0), ...P(0.15, 0.02)); c.fill();
+      }
+      c.fillStyle = face; c.beginPath(); c.moveTo(0, 0.24);
+      c.bezierCurveTo(0.2, 0.24, 0.24, 0.08, 0.2, -0.12); c.bezierCurveTo(0.16, -0.36, 0.1, -0.6, 0.06, -0.76); c.quadraticCurveTo(0, -0.84, -0.06, -0.76);
+      c.bezierCurveTo(-0.1, -0.6, -0.16, -0.36, -0.2, -0.12); c.bezierCurveTo(-0.24, 0.08, -0.2, 0.24, 0, 0.24); c.fill();
+      c.globalCompositeOperation = 'destination-out';
+      for (const m of [1, -1]) { c.beginPath(); c.ellipse(0.1 * m, -0.1, 0.045, 0.022, -0.35 * m, 0, TAU); c.fill(); }
+      c.beginPath(); c.moveTo(0, 0.16); c.lineTo(0.035, 0.0); c.lineTo(0, -0.5); c.lineTo(-0.035, 0.0); c.closePath(); c.globalAlpha = 0.6; c.fill(); c.globalAlpha = 1;
+      c.globalCompositeOperation = 'source-over';
+      c.fillStyle = col('#5a3a22'); ell(c, 0, -0.74, 0.05, 0.04);
     } },
-  bird: { name: '小鸟', size: 0.25, metal: 'natural', style: 'pillow', thick: 0.05, bevel: 0.18,
+  bird: { name: '小鸟', size: 0.27, metal: 'snow', style: 'pillow', thick: 0.035, bevel: 0.09, edge: 0.5,
+    // 展翅的白鸽，翅膀末端是一片片羽毛
     draw(c, col) {
-      const back = col('#7a6250'), dark = col('#4f3f33'), breast = col('#d2552a');
-      c.strokeStyle = col('#3a2a1e'); line(c, [[-0.08, -0.35], [-0.12, -0.62]], 0.04); line(c, [[0.1, -0.35], [0.12, -0.62]], 0.04);
-      c.fillStyle = dark; poly(c, [[0.4, 0.02], [0.95, 0.34], [1.0, 0.2], [0.5, -0.2]]);
-      c.fillStyle = back; ell(c, 0.04, -0.05, 0.52, 0.36, -0.2); ell(c, -0.38, 0.28, 0.27, 0.26);
-      c.fillStyle = breast; ell(c, -0.22, -0.08, 0.3, 0.28, 0.2); ell(c, -0.46, 0.18, 0.15, 0.13);
-      c.fillStyle = dark; ell(c, 0.18, 0.02, 0.32, 0.17, -0.35);
-      c.fillStyle = col('#e8b04a'); poly(c, [[-0.6, 0.32], [-0.82, 0.26], [-0.6, 0.2]]);
-      c.fillStyle = col('#111'); ell(c, -0.44, 0.34, 0.045, 0.045);
+      const w = col('#f2efe8'), sh = col('#cfc8bc');
+      c.fillStyle = sh; c.beginPath(); c.moveTo(-0.05, 0.08); c.bezierCurveTo(-0.2, 0.4, -0.34, 0.6, -0.46, 0.74);
+      for (const [x, y] of [[-0.36, 0.6], [-0.4, 0.52], [-0.3, 0.44], [-0.32, 0.34], [-0.2, 0.26], [-0.18, 0.14]]) c.lineTo(x, y); c.closePath(); c.fill();
+      c.fillStyle = w; c.beginPath(); c.moveTo(-0.12, 0.04);
+      c.bezierCurveTo(-0.3, 0.02, -0.46, 0.04, -0.56, 0.1); c.quadraticCurveTo(-0.66, 0.16, -0.62, 0.22); c.quadraticCurveTo(-0.52, 0.26, -0.42, 0.18);
+      c.bezierCurveTo(-0.2, 0.18, 0.1, 0.12, 0.4, -0.02); c.lineTo(0.9, 0.02); c.lineTo(0.78, -0.08); c.lineTo(0.92, -0.16); c.lineTo(0.74, -0.2); c.lineTo(0.84, -0.3); c.lineTo(0.42, -0.16);
+      c.bezierCurveTo(0.1, -0.12, -0.04, -0.06, -0.12, 0.04); c.fill();
+      c.beginPath(); c.moveTo(-0.1, 0.1); c.bezierCurveTo(-0.02, 0.5, 0.14, 0.82, 0.44, 0.96);
+      for (const [x, y] of [[0.4, 0.8], [0.5, 0.72], [0.4, 0.64], [0.48, 0.52], [0.36, 0.46], [0.42, 0.32], [0.28, 0.26], [0.3, 0.12], [0.12, 0.08]]) c.lineTo(x, y); c.closePath(); c.fill();
+      c.fillStyle = col('#d9a441'); poly(c, [[-0.64, 0.2], [-0.76, 0.17], [-0.63, 0.15]]);
+      c.globalCompositeOperation = 'destination-out'; ell(c, -0.55, 0.18, 0.018, 0.018); c.globalCompositeOperation = 'source-over';
     } },
-  snowflake: { name: '雪花', size: 0.22, metal: 'silver', style: 'facet', thick: 0.03, bevel: 0.05,
+  snowflake: { name: '雪花', hang: true, size: 0.22, metal: 'silver', style: 'facet', thick: 0.03, bevel: 0.05,
     draw(c, col) { c.strokeStyle = c.fillStyle = col('#e8f1f8');
       for (let k = 0; k < 6; k++) { const a = Math.PI / 2 + k / 6 * TAU, d = [Math.cos(a), Math.sin(a)];
         line(c, [[0, 0], [d[0] * 0.95, d[1] * 0.95]], 0.09);
@@ -61,16 +71,18 @@ export const TOPPERS = {
   moon: { name: '月亮', size: 0.2, metal: 'gold', style: 'pillow', thick: 0.05, bevel: 0.3,
     draw(c, col) { c.fillStyle = col('#f0d58a'); ell(c, 0, 0, 0.86, 0.86);
       c.globalCompositeOperation = 'destination-out'; ell(c, 0.36, 0.18, 0.72, 0.72); c.globalCompositeOperation = 'source-over'; } },
-  bell: { name: '铃铛', size: 0.19, metal: 'gold', style: 'pillow', thick: 0.06, bevel: 0.3,
+  bell: { name: '铃铛', hang: true, size: 0.19, metal: 'gold', style: 'pillow', thick: 0.06, bevel: 0.3,
     draw(c, col) { c.fillStyle = col('#d9a63e'); ell(c, 0, 0.8, 0.12, 0.12);
       c.beginPath(); c.moveTo(0, 0.74); c.bezierCurveTo(-0.38, 0.74, -0.44, 0.3, -0.5, -0.18); c.quadraticCurveTo(-0.56, -0.44, -0.78, -0.52);
       c.lineTo(0.78, -0.52); c.quadraticCurveTo(0.56, -0.44, 0.5, -0.18); c.bezierCurveTo(0.44, 0.3, 0.38, 0.74, 0, 0.74); c.fill();
       ell(c, 0, -0.64, 0.15, 0.15); c.fillStyle = col('#b8202c'); poly(c, [[-0.38, 0.6], [-0.05, 0.7], [-0.36, 0.86]]); poly(c, [[0.38, 0.6], [0.05, 0.7], [0.36, 0.86]]); } },
-  snowman: { name: '雪人', size: 0.24, metal: 'natural', style: 'pillow', thick: 0.06, bevel: 0.28,
+  snowman: { name: '雪人', size: 0.24, metal: 'snow', style: 'pillow', thick: 0.06, bevel: 0.3, edge: 0.35,
     draw(c, col) { c.fillStyle = col('#eef2f6'); ell(c, 0, -0.48, 0.44, 0.42); ell(c, 0, 0.08, 0.33, 0.31); ell(c, 0, 0.52, 0.24, 0.23);
       c.fillStyle = col('#c0283a'); poly(c, [[-0.3, 0.3], [0.3, 0.3], [0.28, 0.22], [-0.28, 0.22]]); poly(c, [[0.12, 0.26], [0.26, 0.26], [0.3, -0.06], [0.18, -0.06]]);
       c.fillStyle = col('#1c1c22'); poly(c, [[-0.32, 0.7], [0.32, 0.7], [0.32, 0.76], [-0.32, 0.76]]); poly(c, [[-0.2, 0.74], [0.2, 0.74], [0.2, 1.0], [-0.2, 1.0]]);
-      ell(c, -0.08, 0.58, 0.03, 0.03); ell(c, 0.08, 0.58, 0.03, 0.03); for (const y of [0.1, -0.02, -0.38, -0.54]) ell(c, 0, y, 0.035, 0.035);
+      c.globalCompositeOperation = 'destination-out';
+      ell(c, -0.08, 0.58, 0.032, 0.032); ell(c, 0.08, 0.58, 0.032, 0.032); for (const y of [0.1, -0.02, -0.38, -0.54]) ell(c, 0, y, 0.035, 0.035);
+      poly(c, [[-0.34, 0.765], [0.34, 0.765], [0.34, 0.735], [-0.34, 0.735]]); c.globalCompositeOperation = 'source-over';
       c.fillStyle = col('#e8862a'); poly(c, [[0, 0.53], [0, 0.47], [-0.22, 0.49]]); } },
   none: { name: '不要' },
 };
@@ -122,13 +134,14 @@ export function topperPoints(type, R, n) {
   const hgt = new Float32Array(N * N);
   for (let i = 0; i < N * N; i++) { if (!inside[i]) continue; const k = Math.min(dist[i] / bev, 1);
     hgt[i] = th * (T.style === 'facet' ? k : Math.sqrt(Math.max(0, 1 - (1 - k) * (1 - k)))); }
-  const cells = []; let miny = 1e9;
-  for (let y = 1; y < N - 1; y++) for (let x = 1; x < N - 1; x++) if (inside[y * N + x]) { cells.push(y * N + x); miny = Math.min(miny, -((y + 0.5) / N * 2 - 1) * S / 0.98); }
+  const cells = [], edges = []; let miny = 1e9;
+  for (let y = 1; y < N - 1; y++) for (let x = 1; x < N - 1; x++) if (inside[y * N + x]) { cells.push(y * N + x); if (dist[y * N + x] <= 1.6) edges.push(y * N + x); miny = Math.min(miny, -((y + 0.5) / N * 2 - 1) * S / 0.98); }
   if (!cells.length) return out;
   const lin = v => Math.pow(v / 255, 2.2);
   const lift = -0.05 - miny;                  // 让形状的底边刚好落在树尖上
   for (let k = 0; k < n; k++) {
-    const i = cells[(R() * cells.length) | 0], x = i % N, y = (i / N) | 0;
+    const fromEdge = edges.length && R() < (T.edge || 0.3), list = fromEdge ? edges : cells;
+    const i = list[(R() * list.length) | 0], x = i % N, y = (i / N) | 0;
     const gx = (hgt[i + 1] - hgt[i - 1]) / (2 * px), gy = -(hgt[i + N] - hgt[i - N]) / (2 * px);
     const wx = ((x + R()) / N * 2 - 1) * S / 0.98, wy = -((y + R()) / N * 2 - 1) * S / 0.98 + lift;
     const front = R() < 0.5 ? 1 : -1, h = hgt[i] * front;
@@ -150,8 +163,8 @@ export const METALS = {
 // ---------- 挂件 ----------
 // 每个点：[x,y,z, nx,ny,nz, r,g,b, 光泽, 种类(13 有光泽的实体 / 3 发光), 大小]
 export const DECO_COLORS = {
-  red: [0.72, 0.04, 0.06], gold: [0.9, 0.62, 0.2], silver: [0.78, 0.8, 0.85], blue: [0.08, 0.2, 0.62],
-  green: [0.04, 0.32, 0.16], white: [0.92, 0.92, 0.9], pink: [0.95, 0.45, 0.58], purple: [0.42, 0.18, 0.6],
+  red: [0.5, 0.035, 0.05], gold: [0.72, 0.5, 0.18], silver: [0.62, 0.64, 0.68], blue: [0.06, 0.13, 0.4],
+  green: [0.03, 0.22, 0.12], white: [0.8, 0.8, 0.77], pink: [0.75, 0.32, 0.42], purple: [0.3, 0.13, 0.42],
 };
 export const LIGHT_COLORS = { warm: [1, 0.74, 0.38], white: [0.9, 0.95, 1], red: [1, 0.25, 0.2], green: [0.35, 0.95, 0.4], blue: [0.35, 0.55, 1] };
 
@@ -176,10 +189,10 @@ function tube(out, R, path, rad, n, colAt, gloss, size) {   // 沿一条折线�
 function arc(cx, cy, r, a0, a1, n, z = 0) { const p = []; for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n; p.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r, z]); } return p; }
 
 export const DECOS = {
-  ball: { name: '彩球', colors: true, make(R, col, s, Q) { const o = []; sph(o, R, [0, -0.01 * s, 0], 0.05 * s, Math.round(320 * Q * s * s), col, 0.9, 0.95);
+  ball: { name: '彩球', hang: true, colors: true, make(R, col, s, Q) { const o = []; sph(o, R, [0, -0.01 * s, 0], 0.05 * s, Math.round(320 * Q * s * s), col, 0.9, 0.95);
     tube(o, R, [[0, 0.04 * s, 0], [0, 0.056 * s, 0]], 0.011 * s, Math.round(30 * Q), () => DECO_COLORS.gold, 0.8, 0.8); return o; } },
   light: { name: '小灯', light: true, make(R, col, s) { return [[0, 0, 0.01, 0, 0, 1, ...col, 0, 3, 6 + 3 * s]]; } },
-  bell: { name: '铃铛', colors: true, defaultColor: 'gold', make(R, col, s, Q) { const o = [];
+  bell: { name: '铃铛', hang: true, colors: true, defaultColor: 'gold', make(R, col, s, Q) { const o = [];
     for (let i = 0, n = Math.round(300 * Q * s * s); i < n; i++) {
       const t = R(), r = (0.014 + 0.03 * Math.pow(t, 2.1) + (t > 0.9 ? (t - 0.9) * 0.12 : 0)) * s, y = (0.04 - 0.085 * t) * s, a = R() * TAU;
       const dr = (0.063 * Math.pow(t, 1.1) + (t > 0.9 ? 0.12 : 0)) * s, ln = Math.hypot(0.085 * s, dr);
@@ -199,15 +212,15 @@ export const DECOS = {
   cane: { name: '拐杖糖', make(R, col, s, Q) { const o = [];
     const path = [[0.012 * s, -0.06 * s, 0], [0.012 * s, 0.025 * s, 0], ...arc(-0.008 * s, 0.025 * s, 0.02 * s, 0, Math.PI, 8)];
     tube(o, R, path, 0.0075 * s, Math.round(300 * Q * s), (p, ang) => ((p[1] / s * 70 + ang / TAU * 2 + 10) % 2 < 1 ? [0.8, 0.05, 0.06] : [0.95, 0.95, 0.92]), 0.85, 0.85); return o; } },
-  flake: { name: '雪花', make(R, col, s, Q) { const o = []; const W = [0.92, 0.96, 1];
+  flake: { name: '雪花', hang: true, make(R, col, s, Q) { const o = []; const W = [0.92, 0.96, 1];
     for (let k = 0; k < 6; k++) { const a = Math.PI / 2 + k / 6 * TAU, d = [Math.cos(a), Math.sin(a)], L = 0.05 * s;
       tube(o, R, [[0, 0, 0], [d[0] * L, d[1] * L, 0]], 0.0035 * s, Math.round(40 * Q * s), () => W, 0.9, 0.75);
       for (const sgn of [1, -1]) { const b = a + sgn * Math.PI / 3, e = [Math.cos(b), Math.sin(b)];
         tube(o, R, [[d[0] * L * 0.55, d[1] * L * 0.55, 0], [d[0] * L * 0.55 + e[0] * L * 0.3, d[1] * L * 0.55 + e[1] * L * 0.3, 0]], 0.003 * s, Math.round(12 * Q * s), () => W, 0.9, 0.75); } }
     return o; } },
-  star: { name: '小星星', colors: true, defaultColor: 'gold', make(R, col, s, Q) {
+  star: { name: '小星星', hang: true, colors: true, defaultColor: 'gold', make(R, col, s, Q) {
     return topperPoints('star', R, Math.round(420 * Q * s * s)).map(p => [p[0] * 0.3 * s, p[1] * 0.3 * s, p[2] * 0.3 * s, p[3], p[4], p[5], ...col, 0.9, 13, 0.85]); } },
-  gift: { name: '小礼盒', colors: true, defaultColor: 'blue', make(R, col, s, Q) { const o = [], h = 0.028 * s, rib = DECO_COLORS.gold;
+  gift: { name: '小礼盒', hang: true, colors: true, defaultColor: 'blue', make(R, col, s, Q) { const o = [], h = 0.028 * s, rib = DECO_COLORS.gold;
     for (let i = 0, n = Math.round(420 * Q * s * s); i < n; i++) {
       const f = (R() * 6) | 0, ax = f >> 1, sg = f & 1 ? 1 : -1, u = (R() * 2 - 1) * h, v = (R() * 2 - 1) * h;
       const p = [0, 0, 0], nn = [0, 0, 0]; p[ax] = sg * h; nn[ax] = sg; const o1 = (ax + 1) % 3, o2 = (ax + 2) % 3; p[o1] = u; p[o2] = v;

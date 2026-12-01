@@ -1,4 +1,4 @@
-import { TreeEngine, PALETTES, LIGHT_SETS, SHAPES, DEFAULT } from './engine.js';
+import { TreeEngine, PALETTES, LIGHT_SETS, SHAPES, DEFAULT, paletteOf } from './engine.js';
 import { TOPPERS, topperIcon, METALS, DECOS, DECO_COLORS, LIGHT_COLORS } from './shapes.js';
 import { GIFEncoder, quantize, applyPalette } from '../vendor/gifenc.esm.js';
 
@@ -37,11 +37,11 @@ eng.setConfig(cfg, { regrow: true }); eng.setDecos(decos);
 addEventListener('resize', () => eng.resize());
 new ResizeObserver(() => eng.resize()).observe(stage);
 
-let rebuildT = 0;
-function apply(opts = {}) {
-  clearTimeout(rebuildT);
-  const run = () => { eng.setConfig(cfg, opts); persist(); };
-  if (opts.now) run(); else rebuildT = setTimeout(run, 90);
+let raf = 0, pend = {};
+function apply(opts = {}) {   // 每一帧最多更新一次：拖滑块时树跟着手一点点变
+  Object.assign(pend, opts);
+  if (raf) return;
+  raf = requestAnimationFrame(() => { raf = 0; const o = pend; pend = {}; eng.setConfig(cfg, o); persist(); });
 }
 
 // ---------- 拖动转树、点树挂装饰 ----------
@@ -116,7 +116,7 @@ for (const [k, label, mn, mx, st] of SL) {
   r.addEventListener('input', () => { cfg.shape[k] = +r.value; cfg.preset = ''; paintRange(r); $('#presets')._sync(); apply(); });
   syncers.push(() => { r.value = cfg.shape[k]; paintRange(r); });
 }
-$('#reseed').addEventListener('click', () => { cfg.seed = (Math.random() * 1e5) | 0; apply({ now: true }); });
+$('#reseed').addEventListener('click', () => { cfg.seed = (Math.random() * 1e5) | 0; apply(); });
 
 // 颜色
 function swatches(el, items, get, set, named) {
@@ -128,7 +128,27 @@ function swatches(el, items, get, set, named) {
   reg(el);
 }
 const css = (c, g = 1.6) => `rgb(${c.map(v => Math.round(Math.pow(Math.min(1, v * g), 1 / 2.2) * 255)).join(',')})`;
-swatches($('#palettes'), Object.entries(PALETTES).map(([k, v]) => [k, v.name, `linear-gradient(135deg,${css(v.c[2])},${css(v.c[0])})`]), () => cfg.palette, k => { cfg.palette = k; apply(); }, true);
+const mix3 = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
+function palSwatch(k) {
+  const f = paletteOf({ ...cfg, palette: k }), P = PALETTES[k];
+  const sw = c => css(mix3(c[0], c[2], 0.25), 1.45);
+  if (P.group === 'mix') return `linear-gradient(135deg,${sw(P.mix[0])} 0 50%,${sw(P.mix[1])} 50% 100%)`;
+  if (P.group === 'grad') return `linear-gradient(0deg,${sw(f(0.05))},${sw(f(0.5))},${sw(f(0.95))})`;
+  return `radial-gradient(circle at 35% 30%,${css(f(0.5)[2], 1.05)},${sw(f(0.5))} 70%)`;
+}
+for (const grp of ['solid', 'mix', 'grad']) {
+  const el = $('#pal-' + grp); el.innerHTML = '';
+  for (const [k, v] of Object.entries(PALETTES)) { if (v.group !== grp) continue;
+    const b = document.createElement('button'); b.dataset.k = k; b.innerHTML = `<i style="background:${palSwatch(k)}"></i>${v.name}`;
+    b.addEventListener('click', () => { cfg.palette = k; sync(); apply(); }); el.appendChild(b); }
+  el._sync = () => el.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === cfg.palette)); reg(el);
+}
+const custom = () => (cfg.custom = cfg.custom || { a: '#1f6b45', b: '#d8b46a', mode: 'grad' });
+for (const id of ['cA', 'cB']) { const inp = $('#' + id);
+  inp.addEventListener('input', () => { custom()[id === 'cA' ? 'a' : 'b'] = inp.value; cfg.palette = 'custom'; sync(); apply(); });
+  syncers.push(() => { inp.value = custom()[id === 'cA' ? 'a' : 'b']; }); }
+reg($('#cMode'));
+chips($('#cMode'), [['grad', '渐变'], ['mix', '撞色'], ['solid', '纯色']], () => cfg.palette === 'custom' ? custom().mode : '', k => { custom().mode = k; cfg.palette = 'custom'; apply(); });
 reg($('#lightsets'));
 chips($('#lightsets'), Object.entries(LIGHT_SETS).map(([k, v]) => [k, v.name]), () => cfg.lights, k => { cfg.lights = k; apply(); });
 function range(id, key) { const r = $('#' + id); r.addEventListener('input', () => { cfg[key] = +r.value; paintRange(r); apply(); }); syncers.push(() => { r.value = cfg[key]; paintRange(r); }); }
@@ -142,7 +162,7 @@ for (const [k, v] of Object.entries(TOPPERS)) {
   const b = document.createElement('button'); b.className = 'tile'; b.dataset.k = k;
   if (v.draw) b.appendChild(topperIcon(k, 72)); else b.insertAdjacentHTML('beforeend', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="8"/><path d="M6.5 17.5l11-11"/></svg>');
   b.insertAdjacentHTML('beforeend', `<span>${v.name}</span>`);
-  b.addEventListener('click', () => { cfg.top = k; if (v.metal) cfg.metal = v.metal; sync(); apply({ now: true }); });
+  b.addEventListener('click', () => { cfg.top = k; if (v.metal) cfg.metal = v.metal; sync(); apply(); });
   tops.appendChild(b);
 }
 tops._sync = () => tops.querySelectorAll('.tile').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === cfg.top)); reg(tops);

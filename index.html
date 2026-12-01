@@ -60,6 +60,17 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border:0;border-radiu
 .sw.named button i{position:absolute;left:8px;top:50%;width:16px;height:16px;margin-top:-8px;border-radius:50%}
 .sw.named button[aria-pressed=true]{border-color:var(--gold)}.sw.named button[aria-pressed=true]::after{display:none}
 
+.pals{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:10px 6px}
+.pals button{display:flex;flex-direction:column;align-items:center;gap:5px;font-size:12px;color:var(--mute)}
+.pals button i{width:36px;height:36px;border-radius:50%;border:1px solid rgba(255,255,255,.12);position:relative}
+.pals button[aria-pressed=true]{color:var(--ink)}
+.pals button[aria-pressed=true] i::after{content:"";position:absolute;inset:-5px;border-radius:50%;border:1.5px solid var(--gold)}
+.custom{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.pick{display:flex;align-items:center;gap:8px;padding:5px 12px 5px 5px;border-radius:22px;background:var(--raise);border:1px solid var(--line);font-size:13px;cursor:pointer}
+.pick input{width:30px;height:30px;border:0;padding:0;border-radius:50%;background:none;cursor:pointer}
+.pick input::-webkit-color-swatch-wrapper{padding:0}.pick input::-webkit-color-swatch{border:0;border-radius:50%}
+.pick input::-moz-color-swatch{border:0;border-radius:50%}
+.custom .chips{width:100%}
 .tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
 .tile{aspect-ratio:1;border-radius:var(--r);background:var(--raise);border:1px solid var(--line);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:12px;color:var(--mute);transition:border-color .2s,color .2s}
 .tile canvas,.tile svg{width:42%;height:42%}
@@ -122,8 +133,18 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border:0;border-radiu
   </section>
 
   <section class="tab" id="t-color" role="tabpanel">
-    <h3>针叶</h3>
-    <div class="sw named" id="palettes"></div>
+    <h3>针叶 · 单色</h3>
+    <div class="pals" id="pal-solid"></div>
+    <h3>撞色</h3>
+    <div class="pals" id="pal-mix"></div>
+    <h3>渐变（从树脚到树尖）</h3>
+    <div class="pals" id="pal-grad"></div>
+    <h3>自己调</h3>
+    <div class="custom" id="custom">
+      <label class="pick"><input type="color" id="cA" value="#1f6b45"><span>颜色一</span></label>
+      <label class="pick"><input type="color" id="cB" value="#d8b46a"><span>颜色二</span></label>
+      <div class="chips" id="cMode"></div>
+    </div>
     <h3>彩灯</h3>
     <div class="chips" id="lightsets"></div>
     <div class="row"><label for="nLights">数量</label><input type="range" id="nLights" min="0" max="420" step="10"></div>
