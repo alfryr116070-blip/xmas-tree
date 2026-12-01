@@ -91,7 +91,7 @@ export const BGS = {
 export const DEFAULT = {
   shape: { ...SHAPES.classic }, preset: 'classic', palette: 'pine', lights: 'warm', nLights: 200, twinkle: true,
   snow: 0.5, berries: 110, sparkle: true, top: 'star', metal: 'gold', seed: 5,
-  bg: { base: 'night', snow: 0.4, wind: 0.15, stars: 0.5, bokeh: 0.6, glitter: 0, aurora: false, moon: false, meteor: false, ground: false },
+  bg: { base: 'night', snow: 0.4, wind: 0.15, stars: 0.5, bokeh: 0.6, glitter: 0, aurora: false, moon: false, meteor: false },
 };
 
 // ---------- 着色器 ----------
@@ -250,7 +250,7 @@ void main(){vec4 S=texture2D(u_scene,v_uv);vec3 s=S.rgb;vec3 b=texture2D(u_b1,v_
   if(u_mode>1.5){vec3 c=1.-exp(-(s+b*1.15)*1.25);float a=step(.98,S.a);gl_FragColor=vec4(c*a,a);return;}
   if(u_mode>.5){vec3 c=1.-exp(-(s+b*1.15)*1.25);float a=clamp(max(S.a,max(c.r,max(c.g,c.b))*1.15),0.,1.);gl_FragColor=vec4(min(c,vec3(a)),a);return;}
   vec2 g=(v_uv-vec2(.5,.42))*vec2(u_asp,1.);
-  vec3 bg=mix(u_bg0,u_bg1,exp(-dot(g,g)*2.2))+sky(v_uv);
+  vec3 bg=mix(u_bg0,u_bg1,exp(-dot(g,g)*2.2))+sky(v_uv)*(1.-clamp(S.a*1.5,0.,1.));   // 流星、极光、月亮在树后面，被树挡住
   vec3 c=bg+s+b*1.15;c=1.-exp(-c*1.25);
   vec2 v=(v_uv-.5)*vec2(u_asp,1.);c*=1.-.45*smoothstep(.45,1.1,length(v));
   c+=(h(v_uv*u_res+fract(u_t*7.)*91.)-.5)*.022;
@@ -299,7 +299,7 @@ export class TreeEngine {
   fit() {
     if (!this.geo) { this.K = 1; this.yo = 0.12; return; }
     const g = this.geo, asp = this.W / this.H;
-    const tz = (TOPPERS[this.cfg.top] || {}).size, top = g.YB + g.H + (tz ? tz * 2 + 0.06 : 0.14), bot = g.YB - (this.cfg.bg && this.cfg.bg.ground ? 0.5 : 0.18), yc = (top + bot) / 2, hh = (top - bot) / 2;
+    const tz = (TOPPERS[this.cfg.top] || {}).size, top = g.YB + g.H + (tz ? tz * 2 + 0.06 : 0.14), bot = g.YB - 0.18, yc = (top + bot) / 2, hh = (top - bot) / 2;
     const halfW = g.w * 1.08 + 0.12;
     this.yo = -yc;
     const Dn = this.D - halfW * 0.75;   // 前面的枝离镜头更近，看起来更大，按近处算
@@ -329,7 +329,7 @@ export class TreeEngine {
     const c = this.cfg, J = JSON.stringify;
     if (!old || old.seed !== c.seed || old.top !== c.top || old.topImg !== c.topImg || !this.S) this.buildTree();
     else {
-      const lay = J(old.shape) !== J(c.shape) || old.snow !== c.snow || old.berries !== c.berries || old.nLights !== c.nLights || old.sparkle !== c.sparkle || J(old.bg && old.bg.ground) !== J(c.bg && c.bg.ground) || J(old.shape) !== J(c.shape) || (old.lights === 'none') !== (c.lights === 'none');
+      const lay = J(old.shape) !== J(c.shape) || old.snow !== c.snow || old.berries !== c.berries || old.nLights !== c.nLights || old.sparkle !== c.sparkle || J(old.shape) !== J(c.shape) || (old.lights === 'none') !== (c.lights === 'none');
       const col = old.palette !== c.palette || J(old.custom) !== J(c.custom) || old.lights !== c.lights;
       if (lay) this.layout(); if (col) this.colorize();
       if (lay || col) this.upload(col ? ['dyn', 'stat'] : ['dyn']);
@@ -410,7 +410,6 @@ export class TreeEngine {
       const q = spots[Math.floor(R() * spots.length)];
       pt(8, 4, 1.6 + R() * 1.6, 1, TL + TD + 0.8 + R(), 1, { 1: q.id, 2: (R() - 0.5) * 0.05, 3: (R() - 0.5) * 0.05, 4: (R() - 0.5) * 0.05 }, R() < 0.7 ? [1, 0.82, 0.5] : [0.85, 0.95, 1]);
     }
-    for (let i = 0, n = Math.round(7000 * Q); i < n; i++) pt(10, 1, 0.9 + R() * 0.9, 1, 0, 0.1, { 1: Math.pow(R(), 0.62), 2: R() * TAU, 3: R() }, R() < 0.08 ? [1, 0.97, 0.9] : [0.82, 0.87, 0.93]);
     const st = (kind, pos, col, rho, size, extra) => { const id = pt(9, kind, size, 0, 0, 0, {}, col, pos, rho); if (extra != null) P[id * 14 + 13] = extra; return id; };
     for (let i = 0, n = Math.round(2200 * Q); i < n; i++) st(5, [(R() - 0.5) * 9, R() * 7 - 3.5, (R() - 0.5) * 7], [0.9, 0.94, 1], 0.06 + R() * 0.16, 1.4 + R() * 2.6);
     for (let i = 0, n = Math.round(900 * Q); i < n; i++) st(19, [(R() - 0.5) * 9, R() * 7 - 3.5, (R() - 0.5) * 6], R() < 0.75 ? [1, 0.8, 0.45] : [1, 0.92, 0.75], 0.05 + R() * 0.1, 1.1 + R() * 1.4);
@@ -486,10 +485,6 @@ export class TreeEngine {
         if (type === 6 && A[o + 5] >= nBer) show = 0;
         if (type === 7 && A[o + 5] >= nLit) show = 0;
         if (type === 8 && !spark) show = 0;
-      } else if (type === 10) {
-        const rr = A[o + 1], a = A[o + 2], W = s.w * 1.3 + 0.25;
-        const rw = rr * (1 + 0.12 * Math.sin(a * 3 + 1) + 0.08 * Math.sin(a * 7)); x = Math.cos(a) * rw * W; z = Math.sin(a) * rw * W * 0.92; y = YB - 0.24 + 0.1 * (1 - rr * rr) + A[o + 3] * 0.015 * (1 - rr); rho = 0.85 - 0.5 * rr; lean = false;
-        if (!(cfg.bg && cfg.bg.ground)) show = 0;
       } else continue;   // 不随形状变化的点
       if (lean) { const k = (y - YB) / H; x += leanX * k; z += leanZ * k; }
       vis[i] = show;

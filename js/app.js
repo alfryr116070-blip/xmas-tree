@@ -241,7 +241,7 @@ chips($('#bgs'), [...Object.entries(BGS).map(([k, v]) => [k, v.name]), ['clear',
   k => { if (k === 'clear') eng.mode = 1; else { eng.mode = 0; bgc().base = k; apply(); } stage.classList.toggle('clear', !!eng.mode); });
 for (const k of ['snow', 'wind', 'glitter', 'stars', 'bokeh']) { const r = $('#b-' + k);
   r.addEventListener('input', () => { bgc()[k] = +r.value; paintRange(r); apply(); }); syncers.push(() => { r.value = bgc()[k]; paintRange(r); }); }
-for (const k of ['aurora', 'moon', 'meteor', 'ground']) { const b = $('#b-' + k);
+for (const k of ['aurora', 'moon', 'meteor']) { const b = $('#b-' + k);
   b.addEventListener('click', () => { bgc()[k] = !bgc()[k]; sync(); apply(); }); syncers.push(() => b.setAttribute('aria-pressed', !!bgc()[k])); }
 
 // 预览：收起面板，整屏看树，并重播一次开场
