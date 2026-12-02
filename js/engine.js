@@ -247,7 +247,11 @@ vec3 sky(vec2 uv){vec3 c=vec3(0.);vec2 q=uv*vec2(u_asp,1.);
       float t=clamp(dot(hd-q,dir),0.,.2);float pe=length(q-(hd-dir*t));c+=vec3(1.,.95,.85)*exp(-pe*pe*2.5e5)*(1.-t/.2)*sin(pr*3.1416)*.9;}}}
   return c;}
 void main(){vec4 S=texture2D(u_scene,v_uv);vec3 s=S.rgb;vec3 b=texture2D(u_b1,v_uv).rgb;
-  if(u_mode>1.5){vec3 c=1.-exp(-(s+b*1.15)*1.25);float a=step(.98,S.a);gl_FragColor=vec4(c*a,a);return;}
+  if(u_mode>1.5){vec2 px=1./u_res;float cov=S.a;vec3 acc=vec3(0.);float n=0.;
+    for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){vec4 q=texture2D(u_scene,v_uv+vec2(float(i),float(j))*px);cov=max(cov,q.a);acc+=q.rgb*q.a;n+=q.a;}
+    if(S.a<.5&&n>0.)s=acc/n;   // 补缝的像素用旁边针叶的颜色，不留黑边
+    vec3 c=1.-exp(-(s+b*1.15)*1.25);
+    float a=step(.5,max(cov,smoothstep(.4,.7,max(c.r,max(c.g,c.b)))));gl_FragColor=vec4(c*a,a);return;}
   if(u_mode>.5){vec3 c=1.-exp(-(s+b*1.15)*1.25);float a=clamp(max(S.a,max(c.r,max(c.g,c.b))*1.15),0.,1.);gl_FragColor=vec4(min(c,vec3(a)),a);return;}
   vec2 g=(v_uv-vec2(.5,.42))*vec2(u_asp,1.);
   vec3 bg=mix(u_bg0,u_bg1,exp(-dot(g,g)*2.2))+sky(v_uv)*(1.-clamp(S.a*1.5,0.,1.));   // 流星、极光、月亮在树后面，被树挡住
@@ -605,7 +609,7 @@ export class TreeEngine {
     gl.uniform2f(this.u(pT, 'u_res'), W, H);
     const lists = [this.tree, this.deco];
     const passes = [[0, () => { gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.disable(gl.BLEND); }],
-      [1, () => { gl.depthMask(false); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); }],
+      [1, () => { gl.depthMask(false); gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.ONE, gl.ONE, gl.ZERO, gl.ONE); }],
       [2, () => { gl.disable(gl.DEPTH_TEST); }]];
     for (const [pass, setup] of passes) { setup(); set('u_pass', pass);
       for (const m of lists) { if (!m.n) continue; this.attrs(pT, m.dyn, [['a_a', 4, 0]], 4); this.attrs(pT, m.stat, [['a_b', 4, 0], ['a_c', 4, 4], ['a_d', 2, 8]], 10); gl.drawArrays(gl.POINTS, 0, m.n); } }
@@ -648,7 +652,7 @@ export class TreeEngine {
     this.resize(w, h);
     const out = [];
     for (const f of frames) {
-      this.draw({ t: f.t, now: 1e7, e: 1e4, es: 1e4, sky: 0, mode, loop: f.loop || 0 });
+      this.draw({ t: f.t, now: 1e7, e: 1e4, es: 1e4, sky: mode === 0 ? 1 : 0, mode, loop: f.loop || 0 });
       const px = new Uint8Array(w * h * 4); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
       const img = new Uint8ClampedArray(w * h * 4);
       for (let y = 0; y < h; y++) { const src = (h - 1 - y) * w * 4, dst = y * w * 4;

@@ -283,21 +283,28 @@ $('#saveApng').addEventListener('click', async () => {
   const buf = UPNG.encode(c.frames.map(f => f.buffer), c.w, c.h, 256, Array(n).fill(loop * 1000 / n));
   busy(null); download(new Blob([buf], { type: 'image/png' }), '我的圣诞树-动图.png');
 });
-$('#saveGif').addEventListener('click', async () => {
-  const n = 60, loop = 6, c = await frames(640, n, loop, 2);
+async function saveGif(withBg) {
+  const n = 48, loop = 6, c = await frames(withBg ? 720 : 760, n, loop, withBg ? 0 : 2);   // 8 帧每秒，文件小一些，方便发送
   const gif = GIFEncoder();
   for (let i = 0; i < n; i++) {
     const f = c.frames[i];
-    for (let p = 3; p < f.length; p += 4) f[p] = f[p] > 127 ? 255 : 0;   // GIF 只有透明和不透明两种
-    const pal = quantize(f, 256, { format: 'rgba4444', oneBitAlpha: true, clearAlpha: true, clearAlphaThreshold: 127 });
-    const idx = applyPalette(f, pal, 'rgba4444');
-    const ti = pal.findIndex(p => p[3] === 0);
-    gif.writeFrame(idx, c.w, c.h, { palette: pal, delay: loop * 1000 / n, transparent: ti >= 0, transparentIndex: Math.max(0, ti), dispose: 2 });
+    if (withBg) {   // 不透明：颜色更细
+      const pal = quantize(f, 256, { format: 'rgb565' }), idx = applyPalette(f, pal, 'rgb565');
+      gif.writeFrame(idx, c.w, c.h, { palette: pal, delay: loop * 1000 / n });
+    } else {
+      for (let p = 3; p < f.length; p += 4) f[p] = f[p] > 127 ? 255 : 0;   // GIF 只有透明和不透明两种
+      const pal = quantize(f, 256, { format: 'rgba4444', oneBitAlpha: true, clearAlpha: true, clearAlphaThreshold: 127 });
+      const idx = applyPalette(f, pal, 'rgba4444');
+      const ti = pal.findIndex(p => p[3] === 0);
+      gif.writeFrame(idx, c.w, c.h, { palette: pal, delay: loop * 1000 / n, transparent: ti >= 0, transparentIndex: Math.max(0, ti), dispose: 2 });
+    }
     if (i % 4 === 0) { busy('正在压缩 GIF…', 0.6 + 0.4 * i / n); await tick(); }
   }
   gif.finish(); busy(null);
-  download(new Blob([gif.bytes()], { type: 'image/gif' }), '我的圣诞树.gif');
-});
+  download(new Blob([gif.bytes()], { type: 'image/gif' }), withBg ? '我的圣诞树-夜空.gif' : '我的圣诞树.gif');
+}
+$('#saveGif').addEventListener('click', () => saveGif(false));
+$('#saveGifBg').addEventListener('click', () => saveGif(true));
 $('#share').addEventListener('click', async () => {
   const s = btoa(unescape(encodeURIComponent(JSON.stringify(pack())))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   const url = location.origin + location.pathname + '#t=' + s;
